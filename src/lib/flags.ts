@@ -27,3 +27,7 @@ export const SHOW_FORTUNE_TAB = false;
 // 플레이스 실시간 기능(원격 웨이팅·실시간 인원) — 대표 지시(2026-08-21)로 당분간 미제공.
 // 복구 시 이 플래그만 true로 되돌리면 지도/상세의 관련 UI가 모두 되살아난다.
 export const SHOW_STORE_LIVE = false;
+
+// NICE 휴대폰 본인인증으로 가입(번호 · 생년월일 · 성별을 인증 결과로) — 2026-11-24 작성, 출시 전이라 꺼 둠.
+// 켜는 순서는 docs/nice-auth.md(서버 키 · IP 등록 → 0192 적용 → 이 값 true + OTA → nice_required 켜기).
+export const NICE_AUTH = false;

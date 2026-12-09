@@ -7,8 +7,9 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { View, Text, ScrollView, Pressable, TextInput, Keyboard } from 'react-native';
 import { thumbUrl } from '../lib/img';
 import { FitImage } from '../components/community/FitImage';
-import { KeyboardAware } from '../components/KeyboardAware';
-import { colors, layout } from '../tokens';
+import { KeyboardFollow, useKeyboardShift } from '../components/KeyboardAware';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { colors, layout, radius } from '../tokens';
 import { BreathingDots, Button, Dot, Icon, T, Tag, TopBar } from '../ui';
 import { previewActions, previewSelectors, usePreview, getCurrentUserId, requireAuth } from '../lib/previewStore';
 import { bumpLoungeView, useLoungePosts, useLoungeComments, useAddCommentMutation, useDeleteLoungePostMutation, useMyLikedLoungePosts, useToggleLoungeLikeMutation, useCommentExchangeStates, useMyProfileExchanges } from '../lib/hooks';
@@ -23,7 +24,7 @@ import { ExchangeRequestSheet, type ExchangeAskTarget } from '../components/comm
 import { celebrateNewMissions } from '../lib/missions';
 import { CIcon, CLine } from '../components/community/cIcons';
 import { SiteAudio } from '../components/community/SiteAudio';
-import { CommentComposer } from '../components/community/CommentComposer';
+import { CommentComposer, COMPOSER_KB_BOTTOM, composerRestBottom } from '../components/community/CommentComposer';
 import { LikeButton, TalkCount } from '../components/community/Reactions';
 import { consumeFocusComment } from '../components/community/focus';
 import { editLoungeComment, deleteLoungeComment } from '../lib/communityApi';
@@ -34,8 +35,12 @@ import { usePostById } from '../components/community/postById';
 import { siteAgo } from '../components/community/time';
 import { useNow } from '../lib/useNow';
 import { getSeen } from '../components/community/seen';
+import { KEEP_ALL, TopicAnswerChip } from '../components/community/dopamine';
+import { useWeeklyTopic } from '../lib/weeklyTopic';
 
 export function LoungeDetail({ postId, onBack, onOpenExchanges }: { postId?: string; onBack?: () => void; onOpenPost?: (id: string) => void; onOpenExchanges?: () => void }) {
+  const insets = useSafeAreaInsets();
+  const kbShift = useKeyboardShift(composerRestBottom(insets.bottom) - COMPOSER_KB_BOTTOM);  // iOS: 입력 줄이 키보드와 같이 올라간다
   const postsQ = useLoungePosts();
   const inFeed = postId ? (postsQ.data ?? []).find((x) => x.id === postId) : undefined;
   // 피드(최근 40개)에 없는 글은 따로 불러온다(내가 쓴 예전 글·알림으로 연 글)
@@ -43,6 +48,7 @@ export function LoungeDetail({ postId, onBack, onOpenExchanges }: { postId?: str
   const p = inFeed ?? singleQ.data ?? undefined;
   const loading = postsQ.isLoading || (!inFeed && singleQ.isLoading);
   const now = useNow(60_000);  // 글·댓글의 'N분 전'이 켜 둔 동안에도 흐르게
+  const weekly = useWeeklyTopic().data ?? null;
   // 대댓글(최대 2depth) — 답글 대상 최상위 댓글. null이면 일반 댓글.
   // nick = 멘션 대상(답글의 답글이면 그 답글 작성자), threadNick = 원댓글 작성자
   const [replyTo, setReplyTo] = useState<{ id: string; nick: string; threadNick?: string } | null>(null);
@@ -271,10 +277,10 @@ export function LoungeDetail({ postId, onBack, onOpenExchanges }: { postId?: str
 
   return (
     // 이 화면은 이미 위 안전 영역 아래(SafeAreaView top)에 놓여 있어 iOS 보정값은 0 — insets.top을 주면 키보드 위에 그만큼 빈 틈이 생겼다
-    <KeyboardAware style={{ flex: 1, backgroundColor: colors.bg }}>
+    <KeyboardFollow style={{ flex: 1, backgroundColor: colors.bg }}>
       <TopBar title="게시글" onBack={onBack} right={exchangeBtn} />
 
-      <ScrollView ref={scrollRef} style={{ flex: 1 }} contentContainerStyle={{ paddingTop: 16, paddingHorizontal: layout.gutter, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={scrollRef} style={{ flex: 1 }} contentInset={{ bottom: kbShift.inset }} scrollIndicatorInsets={{ bottom: kbShift.inset }} contentContainerStyle={{ paddingTop: 16, paddingHorizontal: layout.gutter, paddingBottom: 40 }} keyboardShouldPersistTaps="handled">
         {/* 글쓴이 줄 — 얼굴 36 + 10 + [닉네임 14/18.2 600 (+ "나") / 6 / 날짜 12 글자-연] · 오른쪽 ⋯ 44(점이 여백선에 닿게 12 넘김) */}
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
           {canAskAuthor ? <Pressable onPress={askAuthor} accessibilityRole="button" accessibilityLabel={`${post.nick} 프로필 교환`} hitSlop={4}>{authorFace}</Pressable> : authorFace}
@@ -296,6 +302,15 @@ export function LoungeDetail({ postId, onBack, onOpenExchanges }: { postId?: str
             </Pressable>
           )}
         </View>
+
+        {/* 이번 주 도파민 주제 글 — 머리 '이번 주 도파민' · 질문(이번 주 글일 때만 — 지난 질문은 앱이 모른다) · 고른 답 칩 */}
+        {!!post.topicChoice && !!post.topicAnswer && (
+          <View style={{ marginTop: 14, paddingVertical: 14, paddingHorizontal: 16, borderRadius: radius.card, borderWidth: 1, borderColor: colors.line }}>
+            <Text style={{ fontSize: 12, lineHeight: 16, fontWeight: '600', color: colors.accentStrong }}>이번 주 도파민</Text>
+            {!!weekly && weekly.week === post.topicWeek && <Text style={[{ marginTop: 6, fontSize: 15, lineHeight: 22, fontWeight: '600', color: colors.text }, KEEP_ALL]}>{weekly.text}</Text>}
+            <TopicAnswerChip side={post.topicChoice} answer={post.topicAnswer} style={{ marginTop: 10 }} />
+          </View>
+        )}
 
         {/* 본문 16/28 · 위 14 */}
         {!!postBody(post) && <Text style={{ marginTop: 14, fontSize: 16, lineHeight: 28, color: colors.text }}>{postBody(post)}</Text>}
@@ -370,6 +385,7 @@ export function LoungeDetail({ postId, onBack, onOpenExchanges }: { postId?: str
         onCancelEdit={() => setEditing(null)}
         pending={addCommentMut.isPending || commentBusy}
         onSubmit={submitComment}
+        shift={kbShift.shift}
       />
 
       <CommunityMoreSheet
@@ -382,6 +398,6 @@ export function LoungeDetail({ postId, onBack, onOpenExchanges }: { postId?: str
       />
       <ExchangeRequestSheet target={ask} onClose={() => setAsk(null)} onOpenExchanges={onOpenExchanges} />
       <LoungeWrite open={editOpen} edit={post} onClose={() => setEditOpen(false)} />
-    </KeyboardAware>
+    </KeyboardFollow>
   );
 }

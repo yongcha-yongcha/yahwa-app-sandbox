@@ -5,7 +5,7 @@
 // loading: 색은 그대로 두고 글자 자리에 숨 쉬는 점 3개, 누름 막음. done: 이미 한 일(보조 색, 눌리지 않음).
 import React from 'react';
 import { Animated, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
-import { colors, fontSerif, type as typo } from '../tokens';
+import { colors, type as typo } from '../tokens';
 import { Icon } from './icons';
 import { BreathingDots, usePress } from './motion';
 
@@ -26,7 +26,7 @@ const SIZE: Record<ButtonSize, { h: number; px: number; r: number; text: TextSty
   S: { h: 34, px: 12, r: 10, text: typo.btnS, scale: 0.97 },
   dock: { h: 54, px: 20, r: 14, text: typo.btnDock, scale: 0.97, block: true },
   sheet: { h: 52, px: 16, r: 14, text: typo.btnL, scale: 0.97 },
-  welcome: { h: 59, px: 19, r: 17, text: { fontFamily: fontSerif, fontWeight: '400', fontSize: 20, lineHeight: 30, letterSpacing: -0.6 }, scale: 0.985, block: true },
+  welcome: { h: 59, px: 19, r: 17, text: { fontWeight: '600', fontSize: 20, lineHeight: 30, letterSpacing: -0.6 }, scale: 0.985, block: true },
 };
 
 export function Button({

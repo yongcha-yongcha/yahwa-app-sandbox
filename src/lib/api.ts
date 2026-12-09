@@ -836,6 +836,7 @@ export async function addLoungePostServer(args: {
   attachments?: string[];            // 게시물 이미지 URL (최대 3장, 첫 장이 썸네일)
   audioUrl?: string | null;          // 음성 메시지 공개 URL (0101)
   audioDuration?: number | null;     // 음성 길이(초)
+  topicWeek?: string | null;         // 이번 주 도파민 주제 글(0198) — 그 주 시작일. 답은 서버가 채운다
 }): Promise<{ id: string }> {
   const user = await getSessionUser();
   if (!user) throw new Error('로그인이 필요해요');
@@ -849,6 +850,8 @@ export async function addLoungePostServer(args: {
     attachments: args.attachments ?? [],
     audio_url: args.audioUrl ?? null,
     audio_duration: args.audioDuration ?? null,
+    // 주제 글일 때만 보낸다 — 0198 전 서버엔 열이 없어서, 보내면 등록이 실패한다
+    ...(args.topicWeek ? { topic_week: args.topicWeek } : {}),
   } as any).select('id').single();
   if (error || !data) throw error ?? new Error('등록 실패');
   return { id: (data as any).id as string };
@@ -1943,6 +1946,36 @@ export async function adminSetAffinitySuspension(args: { userId: string; suspend
   if (error) throw error;
 }
 
+// ── 0195 시간대 AI 자동 검수 설정 — 관리자 전용 ──────────────────────────────
+export type AutoFaceCheckSettings = { enabled: boolean; start_hour: number; end_hour: number; updated_at: string };
+export async function adminGetAutoFaceCheck(): Promise<AutoFaceCheckSettings | null> {
+  const { data, error } = await supabase.rpc('admin_get_auto_face_check' as never);
+  if (error) throw error;
+  return ((data as unknown as AutoFaceCheckSettings[] | null) ?? [])[0] ?? null;
+}
+export async function adminSetAutoFaceCheck(args: { enabled: boolean; startHour: number; endHour: number }): Promise<void> {
+  const { error } = await supabase.rpc('admin_set_auto_face_check' as never, {
+    p_enabled: args.enabled, p_start_hour: args.startHour, p_end_hour: args.endHour,
+  } as never);
+  if (error) throw error;
+}
+// 0199 기존 회원 AI 검수 — 대표 사진을 아직 검사하지 않은 공개 회원 수
+export async function adminFaceBackfillRemaining(): Promise<number> {
+  const { data, error } = await supabase.rpc('admin_face_backfill_remaining' as never);
+  if (error) throw error;
+  return (data as unknown as number) ?? 0;
+}
+// 한 번 부르면 서버가 약 60초 동안 검사하고 남은 수를 돌려준다 — 화면이 남은 수가 0이 될 때까지 반복해서 부른다
+export type FaceBackfillResult = { checked: number; suspended: number; ok: number; errors: number; remaining: number };
+export async function adminRunFaceBackfill(): Promise<FaceBackfillResult> {
+  const { data, error } = await supabase.functions.invoke('auto-face-check', {
+    body: { mode: 'backfill' },
+    headers: await adminAuthHeaders(),
+  });
+  if (error) throw error;
+  return data as FaceBackfillResult;
+}
+
 // ── 0141 프로필 미완성 회원 등록 유도 푸시 — 관리자 전용 ───────────────────────
 export type ProfileNudgeResult = { targets: number; with_push_token: number; sent: number; title: string; body: string; dry_run: boolean };
 export async function adminSendProfileNudge(args: { gender: 'F' | 'M' | null; title?: string; body?: string; dryRun: boolean; cooldownDays?: number }): Promise<ProfileNudgeResult> {
@@ -1981,8 +2014,8 @@ export async function sendLetter(args: { receiverId: string; body: string; kakao
   if (error) throw error;
   return data as unknown as string;
 }
-// 0190 편지 '마음이 간 곳' — 받는 사람 프로필에서 고른 문장 · 사진(최대 2곳). 서버가 실제 프로필에 있는 것만 받는다.
-export type LetterMark = { t: 'line'; q: string; text: string } | { t: 'photo'; url: string; n: number };
+// 0191 편지 '마음이 간 곳' — 받는 사람 프로필에서 고른 문장 · 사진(최대 2곳). 서버가 실제 프로필에 있는 것만 받는다.
+export type LetterMark = { t: 'line'; q: string; text: string } | { t: 'photo'; url: string; n: number } | { t: 'tag'; tag: string };  // tag: 해시태그(0200)
 export async function setLetterMarks(letterId: string, items: LetterMark[]): Promise<void> {
   const { error } = await supabase.rpc('set_letter_marks' as never, { p_letter: letterId, p_items: items } as never);
   if (error) throw error;

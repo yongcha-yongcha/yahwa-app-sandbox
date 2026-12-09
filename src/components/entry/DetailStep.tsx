@@ -2,7 +2,7 @@
 // 필수는 우리 규칙 그대로(직업 · 키 · MBTI · 학력 · 종교 · 흡연 + 사는 곳). 고르는 창은 공용 시트 + 진회색 칩, 키 · 사는 곳은 휠.
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
-import { colors, fontSerif } from '../../tokens';
+import { colors } from '../../tokens';
 import { BottomSheet, Chip, FieldHelp, SelectField, Switch, TextField, WheelSheet } from '../../ui';
 import { HEIGHTS, LABEL, OPTIONS, objJosa, phoneTyping, regionText, shownValue } from './profileOptions';
 import { RegionWheel } from './RegionWheel';
@@ -76,7 +76,7 @@ export function DetailFields({ d, set, show, showMissing, nickError, phoneError,
 
       {/* 선택 시트 — 칩을 누르면 바로 고르고 닫힌다 */}
       <BottomSheet open={!!sheet && sheet !== 'height' && sheet !== 'region'} onClose={() => setSheet(null)}>
-        <Text accessibilityRole="header" style={{ fontFamily: fontSerif, fontSize: 20, lineHeight: 28, color: colors.text }}>{LABEL[sheetKey]}</Text>
+        <Text accessibilityRole="header" style={{ fontWeight: '600', fontSize: 20, lineHeight: 28, color: colors.text }}>{LABEL[sheetKey]}</Text>
         <Text style={{ marginTop: 4, fontSize: 13, lineHeight: 19.5, color: colors.mute }}>당신의 일상에 가까운 항목을 골라주세요.</Text>
         <View style={{ marginTop: 16, flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           {OPTIONS[sheetKey].map((o) => (

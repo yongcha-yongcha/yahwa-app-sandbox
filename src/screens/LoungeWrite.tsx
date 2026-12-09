@@ -11,7 +11,7 @@ import { ActivityIndicator, Keyboard, View, Text, Pressable, TextInput, Platform
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
-import { colors, fontSerif, layout, radius } from '../tokens';
+import { colors, layout, radius } from '../tokens';
 import { Icon, TopBar } from '../ui';
 import { previewActions, previewSelectors, usePreview, getCurrentUserId } from '../lib/previewStore';
 import { useAddLoungePostMutation } from '../lib/hooks';
@@ -31,14 +31,21 @@ import { SiteAudio } from '../components/community/SiteAudio';
 import { PageModal } from '../components/community/PageModal';
 import { RecordSheet, type Clip } from '../components/community/RecordSheet';
 import { PHOTO_CHIP } from '../components/community/tone';
+import { DOPA, DopaChar, KEEP_ALL } from '../components/community/dopamine';
+import type { TopicSide } from '../lib/weeklyTopic';
 
 const MAX_PHOTOS = 3;
 const MAX_LEN = 3000;
 const LINE = 32;
 const PITCH = rulePitch(LINE, true);   // 밑줄 간격 — 글 줄 높이가 실제로 그려지는 px에 맞춘 값(안드로이드)
+const PLACEHOLDER = '오늘 나누고 싶은 이야기를 남겨 주세요.\n서로를 존중하는 이야기를 남겨 주세요.';
+const TOPIC_PLACEHOLDER = '왜 그쪽을 골랐는지 들려주세요.\n서로를 존중하는 이야기를 남겨 주세요.';
+
+// 이번 주 도파민 주제 — 카드 · 주제 글 화면의 [이 주제로 글쓰기]에서 연다. ×로 빼면 보통 글
+export type WriteTopic = { week: string; text: string; choice: TopicSide; answer: string };
 const MIN_LINES = 10;   // 글 칸 최소 10줄(320) — 원래 시안 값
 
-export function LoungeWrite({ open, onClose, onPosted, edit }: { open: boolean; onClose: () => void; onPosted?: () => void; edit?: LoungePost | null }) {
+export function LoungeWrite({ open, onClose, onPosted, edit, topic = null }: { open: boolean; onClose: () => void; onPosted?: () => void; edit?: LoungePost | null; topic?: WriteTopic | null }) {
   const myProfile = usePreview(previewSelectors.myProfile);
   const [body, setBody] = useState('');
   const [photos, setPhotos] = useState<string[]>([]);
@@ -50,6 +57,11 @@ export function LoungeWrite({ open, onClose, onPosted, edit }: { open: boolean; 
   const addMut = useAddLoungePostMutation();
   const qc = useQueryClient();
   const [saving, setSaving] = useState(false);
+  // 주제를 붙인 채 열었는지 — 열 때마다 다시 붙인다(×로 빼면 이번 글만 보통 글)
+  const [attached, setAttached] = useState(!!topic);
+  useEffect(() => { if (open) setAttached(!!topic && !edit); }, [open, topic?.week, topic?.choice]);  // eslint-disable-line react-hooks/exhaustive-deps
+  const withTopic = attached && !!topic && !edit;
+  const placeholder = withTopic ? TOPIC_PLACEHOLDER : PLACEHOLDER;
   // 열리면 바로 쓸 수 있게 — 화면이 다 밀려 들어온 뒤(300ms)에 본문 칸으로(키보드가 전환과 겹쳐 끊기지 않게)
   const editorRef = useRef<TextInput>(null);
   useEffect(() => {
@@ -135,6 +147,7 @@ export function LoungeWrite({ open, onClose, onPosted, edit }: { open: boolean; 
         attachments: photos,
         audioUrl,
         audioDuration: audio ? audio.duration : null,
+        topicWeek: withTopic ? topic!.week : null,
       });
     } catch (e: any) {
       setErr(friendlyError(e, '글을 올리지 못했어요').message);
@@ -172,6 +185,7 @@ export function LoungeWrite({ open, onClose, onPosted, edit }: { open: boolean; 
           right={<SubmitText label={edit ? '고치기' : '올리기'} disabled={!canSubmit} loading={saving || addMut.isPending || busy} onPress={submit} />}
         />
         <View style={{ flex: 1, paddingTop: 16, paddingHorizontal: layout.gutter, paddingBottom: 16 }}>
+          {withTopic && <TopicBox topic={topic!} onDetach={() => setAttached(false)} />}
           {/* 종이 — 글 칸 최소 10줄에서 시작해 글만큼 늘어난다. 화면(키보드가 올라와 있으면 키보드 위)에 닿으면 멈추고 종이 안에서 넘겨 본다.
               그래서 사진 · 음성 · 날짜(종이 아래쪽)는 키보드가 올라와도 보인다 */}
           <View style={{ flexShrink: 1, borderRadius: radius.card, backgroundColor: colors.bgSoft, paddingTop: 16, paddingHorizontal: 20, paddingBottom: 10 }}>
@@ -188,18 +202,24 @@ export function LoungeWrite({ open, onClose, onPosted, edit }: { open: boolean; 
                     <View key={i} style={{ height: PITCH, borderBottomWidth: 1, borderBottomColor: colors.control }} />
                   ))}
                 </View>
+                {/* 안내 문구 — 입력칸의 placeholder는 iOS · 안드로이드에서 lineHeight를 따르지 않아 둘째 줄이 줄에서 어긋났다(1123).
+                    입력칸과 같은 글꼴 · 크기 · 줄 높이의 글자로 직접 그린다(글이 비었을 때만) */}
+                {!body && (
+                  <Text pointerEvents="none" accessible={false} allowFontScaling={false} style={{ position: 'absolute', left: 0, right: 0, top: 0, fontSize: 16, lineHeight: PITCH, color: colors.mute, includeFontPadding: false }}>
+                    {placeholder}
+                  </Text>
+                )}
                 <TextInput
                   ref={editorRef}
                   value={body}
                   onChangeText={setBody}
                   accessibilityLabel="이야기"
+                  accessibilityHint={placeholder.replace('\n', ' ')}
                   // 줄 노트(32 간격 고정) 위 글 — 휴대폰 글자 크기를 줄여도 줄 높이가 같이 줄지 않게(줄어들면 밑줄과 어긋난다)
                   allowFontScaling={false}
                   multiline
                   scrollEnabled={false}
                   maxLength={MAX_LEN}
-                  placeholder={'오늘 나누고 싶은 이야기를 남겨 주세요.\n서로를 존중하는 이야기를 남겨 주세요.'}
-                  placeholderTextColor={colors.mute}
                   cursorColor={colors.focus}
                   selectionColor={colors.focus}
                   onSelectionChange={(e) => { atEnd.current = e.nativeEvent.selection.end >= body.length; }}
@@ -208,7 +228,7 @@ export function LoungeWrite({ open, onClose, onPosted, edit }: { open: boolean; 
                     if (h > inputH && atEnd.current) requestAnimationFrame(() => scrollRef.current?.scrollToEnd({ animated: false }));
                     setInputH(h);
                   }}
-                  style={[{ minHeight: areaMin, padding: 0, paddingTop: 0, paddingBottom: 0, fontFamily: fontSerif, fontSize: 16, lineHeight: LINE, color: colors.text, textAlignVertical: 'top' }, Platform.OS === 'web' ? { height: Math.max(areaMin, inputH) } : null, webNoOutline]}
+                  style={[{ minHeight: areaMin, padding: 0, paddingTop: 0, paddingBottom: 0, fontSize: 16, lineHeight: LINE, color: colors.text, textAlignVertical: 'top' }, Platform.OS === 'web' ? { height: Math.max(areaMin, inputH) } : null, webNoOutline]}
                 />
               </View>
             </ScrollView>
@@ -275,6 +295,28 @@ export function LoungeWrite({ open, onClose, onPosted, edit }: { open: boolean; 
       </KeyboardAware>
       <RecordSheet open={recOpen} onClose={() => setRecOpen(false)} onDone={setAudio} />
     </PageModal>
+  );
+}
+
+// 주제 칸(시안 .att) — 흰 상자 · 모서리 16 · 1px 선 · 안쪽 14/44/14/16: '이번 주 도파민' 12/600 → 질문 15/22 600 → '내 선택' 칩(그 편 색)
+// 오른쪽 위 × (누르는 칸 36)로 빼면 보통 글이 된다
+function TopicBox({ topic, onDetach }: { topic: WriteTopic; onDetach: () => void }) {
+  const c = DOPA[topic.choice];
+  return (
+    <View style={{ marginBottom: 12, paddingTop: 14, paddingBottom: 14, paddingLeft: 16, paddingRight: 44, borderRadius: radius.card, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.line }}>
+      <Text style={{ fontSize: 12, lineHeight: 16, fontWeight: '600', color: colors.accentStrong }}>이번 주 도파민</Text>
+      <Text style={[{ marginTop: 6, fontSize: 15, lineHeight: 22, fontWeight: '600', color: colors.text }, KEEP_ALL]}>{topic.text}</Text>
+      <View style={{ alignSelf: 'flex-start', marginTop: 10, height: 26, paddingLeft: 8, paddingRight: 10, borderRadius: 13, backgroundColor: c.soft, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+        <Text style={{ fontSize: 12, lineHeight: 16, fontWeight: '500', color: c.ink }}>내 선택</Text>
+        <DopaChar side={topic.choice} size={16} />
+        <Text style={{ fontSize: 12, lineHeight: 16, fontWeight: '600', color: c.ink }}>{topic.answer}</Text>
+      </View>
+      <Pressable onPress={onDetach} accessibilityRole="button" accessibilityLabel="주제 빼기" style={{ position: 'absolute', right: 6, top: 6, width: 36, height: 36, alignItems: 'center', justifyContent: 'center' }}>
+        <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: colors.muted, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name="close" size={12} color={colors.textSecondary} />
+        </View>
+      </Pressable>
+    </View>
   );
 }
 

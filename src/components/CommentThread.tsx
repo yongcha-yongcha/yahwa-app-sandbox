@@ -1,8 +1,8 @@
 // 야화 — 커뮤니티 댓글 묶음(리뉴얼 1120, 시안 .cx-cmt · spec-rest §3.2)
-// 댓글: 위 12 · 아래 4 · [얼굴 28 | 10 | 이름 13/16.9 600 (+ "나" · "글쓴이" 꼬리표) · 오른쪽 끝 ⋯ 40 → 글 14/22.4(위 4) → 날짜 · 작은 하트 · 답글 달기(높이 32, 왼쪽으로 10 넘김)]
+// 댓글: 위 12 · 아래 4 · [얼굴 28 | 10 | 이름 13/16.9 600 (+ "나" · "작성자" 꼬리표) · 오른쪽 끝 ⋯ 40 → 글 14/22.4(위 4) → 날짜 · 작은 하트 · 답글 달기(높이 32, 왼쪽으로 10 넘김)]
 // 답글은 왼쪽으로 38 들이고 꺾인 선(14×22, 선 1.5)을 그린다. 2개까지 펼치고 나머지는 "답글 N개 더 보기"(§13-5 추천안).
 // 답글의 [답글 달기]는 같은 스레드에 단다(최대 2depth) — 그 답글 작성자에게면 본문 앞에 "@닉네임 "을 붙여 저장하고, 저장된 멘션은 강조 파랑으로 보여 준다.
-// 얼굴 · 닉네임을 누르면(내 것 · 지운 것 제외) 프로필 교환 신청 시트. 글쓴이의 댓글은 얼굴 고리 + "글쓴이".
+// 얼굴 · 닉네임을 누르면(내 것 · 지운 것 제외) 프로필 교환 신청 시트. 글쓴이의 댓글은 얼굴 고리 + "작성자".
 // 지운 댓글(답글이 남은 것만 남긴다): 얼굴 45% · 이름 글자-연 · "삭제된 댓글이에요." · 아래 줄과 ⋯ 없음.
 import React, { useEffect, useRef } from 'react';
 import { Animated, View, Text, Pressable } from 'react-native';
@@ -121,7 +121,7 @@ function CommentItem({
         <View style={{ height: 20, flexDirection: 'row', alignItems: 'center', paddingRight: 32 }}>
           <Text onPress={canAsk ? () => onPerson(row) : undefined} numberOfLines={1} style={{ flexShrink: 1, fontSize: 13, lineHeight: 16.9, fontWeight: '600', color: deleted ? colors.mute : colors.text }}>{row.anon_nickname}</Text>
           {!deleted && mine && <Tag label="나" style={{ marginLeft: 6 }} />}
-          {!deleted && byAuthor && !mine && <Tag label="글쓴이" style={{ marginLeft: 6 }} />}
+          {!deleted && byAuthor && !mine && <Tag label="작성자" style={{ marginLeft: 6 }} />}
         </View>
         {(deleted || !!saved || !!shownBody.trim() || !audio) && (
           <Text style={{ marginTop: 4, fontSize: 14, lineHeight: 22.4, color: deleted ? colors.subtle : colors.text }}>

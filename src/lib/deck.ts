@@ -67,11 +67,23 @@ export function nextArrivalText(now = new Date(serverNow())): string {
 }
 
 // 오늘의 인연 — 서버가 고른 배치 8명(slot 0~7) + 이번 배치에 추가로 받은 사람(extra) (0183)
-export type DeckRow = FriendProfile & { slot: number | null; extra: 'paid' | 'bonus' | 'balance' | null; extra_at: string | null; balance_chip?: string | null };
+export type DeckRow = FriendProfile & { slot: number | null; extra: 'paid' | 'bonus' | null; extra_at: string | null };
 export async function fetchMyDeck(): Promise<DeckRow[]> {
   const { data, error } = await supabase.rpc('get_my_deck' as never);
   if (error) throw error;
   return ((data ?? []) as unknown as DeckRow[]);
+}
+// 이번 배치에서 더 볼 수 없게 된 자리(탈퇴 · 쉬어 가기 · 정지 · 지인 차단) 번호 — 0190
+export async function fetchDeckGoneSlots(): Promise<number[]> {
+  const { data, error } = await supabase.rpc('my_deck_gone_slots' as never);
+  if (error) return [];   // 함수가 아직 없으면(0190 전) 빈자리 카드 없이 예전처럼
+  return ((data ?? []) as number[]);
+}
+// 빈자리 한 곳을 새 사람으로(무료) — 0190
+export async function replaceGoneSlot(slot: number): Promise<{ ok: boolean; reason?: string }> {
+  const { data, error } = await supabase.rpc('deck_replace_gone' as never, { p_slot: slot } as never);
+  if (error) throw error;
+  return (data ?? { ok: false }) as { ok: boolean; reason?: string };
 }
 export async function fetchDeckNextAvailable(): Promise<boolean> {
   const { data, error } = await supabase.rpc('deck_next_available' as never);

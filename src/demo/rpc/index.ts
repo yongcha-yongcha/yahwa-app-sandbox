@@ -5,9 +5,10 @@ import * as affinity from './affinity';
 import * as letters from './letters';
 import * as community from './community';
 import * as my from './my';
+import * as topics from './topics';
 
 // 뒤에 있는 영역이 같은 이름을 덮어쓴다
-const AREAS = () => [affinity, letters, community, my];
+const AREAS = () => [affinity, letters, community, my, topics];
 
 export function findRpc(name: string): ((args: any) => any) | undefined {
   let found: ((args: any) => any) | undefined;

@@ -1,10 +1,11 @@
 // 소개 3/4 — 자기소개(spec-shell §4.10 · §3-11). 프로필 수정의 '나의 이야기 고치기'도 같은 부품.
 // 목록(이야기마다 회색 카드) ↔ 쓰기(회색 칸 · 얇은 막대 · 글자 수 거점) + 질문 카드 시트 — 시안 story-cards N1 · W1 · E1(11-21).
-// 데이터(§7-11): 기본 소개 = "이런 사람에게 마음이 가요"(intro_want, 필수) + 고른 질문 2~5개(extra_answers), 각 20~300자.
+// 데이터(§7-11): 기본 소개 = "이런 사람에게 마음이 가요"(intro_want, 필수) + 고른 질문 1~5개(extra_answers), 각 20~300자.
+// 통과: 기본 소개 + 고른 질문 1개 = 2장 이상(운영 요청 11-30 — 첫 등록 · 수정 같은 기준).
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, ease, fontSerif, layout, palette, type as typo } from '../../tokens';
+import { colors, ease, layout, palette, type as typo } from '../../tokens';
 import { KeyboardAware } from '../KeyboardAware';
 import { BottomSheet, Button, Chip, CloseButton, ConfirmSheet, DockArea, Icon, NATIVE, T, Tag, TextArea, haptic, reduceMotion, usePress } from '../../ui';
 import { ThinClose } from './art';
@@ -18,7 +19,8 @@ export const MAX_PICKS = 5;
 const END = 200;
 const MARKS = [20, 80, 150, 200];
 const REACHED: Record<number, string> = { 20: '이제 담을 수 있어요', 80: '권장 길이를 채웠어요', 150: '대화가 더 잘 이어질 거예요', 200: '가득 채웠어요' };
-const COUNT = ['기본 소개부터 천천히 적어 봐요', '두 장 더 담으면 돼요', '한 장만 더 담으면 돼요', '세 장을 다 담았어요'];
+export const MIN_STORIES = 2;
+const COUNT = ['기본 소개부터 천천히 적어 봐요', '한 장만 더 담으면 돼요', '두 장을 다 담았어요'];
 const CARD_BG = [palette.sky[50], palette.rose[50], palette.gold[50]];
 
 export type Extra = { q: string; a: string };
@@ -27,7 +29,7 @@ const len = (s?: string) => [...(s ?? '').trim()].length;
 export const storyOk = (s?: string) => len(s) >= MIN_STORY && !storyIssue(s ?? '');
 // 채운 장수(기본 소개 + 앞 이야기 2개) · 통과 조건
 export const storyFilled = (ideal: string, extras: Extra[]) => (storyOk(ideal) ? 1 : 0) + extras.slice(0, 2).filter((x) => storyOk(x.a)).length;
-export const storiesDone = (ideal: string, extras: Extra[]) => storyFilled(ideal, extras) >= 3;
+export const storiesDone = (ideal: string, extras: Extra[]) => storyOk(ideal) && storyFilled(ideal, extras) >= MIN_STORIES;
 
 const say = (m: string) => previewActions.showToast(m);
 const topicOf = (q: string) => STORY_TOPICS[storyOf(q)?.cat ?? 0];
@@ -124,7 +126,7 @@ function QuestionSheet({ open, onClose, cat, setCat, used, onPick }: { open: boo
           const u = used.includes(b.q);
           return (
             <Pressable key={b.q} disabled={u} onPress={() => onPick(b.q)} accessibilityRole="button" accessibilityState={{ disabled: u }} style={{ width: 196, height: cardH, padding: 16, borderRadius: 16, backgroundColor: CARD_BG[i % 3], justifyContent: 'space-between' }}>
-              <T style={{ fontFamily: fontSerif, fontSize: 17, lineHeight: 25.5, color: u ? colors.sub : colors.text }}>{b.q}</T>
+              <T style={{ fontWeight: '600', fontSize: 17, lineHeight: 25.5, color: u ? colors.sub : colors.text }}>{b.q}</T>
               <View style={{ alignItems: 'flex-start' }}>
                 {!!b.ex && <T numberOfLines={3} style={{ fontSize: 12, lineHeight: 19.2, color: colors.sub }}>예) {b.ex}</T>}
                 {u ? (
@@ -183,7 +185,7 @@ export function StoryStep({ ideal, extras, onChange, onNext, backRef, edit }: {
   const bar = useRef(new Animated.Value(0)).current;
 
   const n = storyFilled(ideal, extras);
-  const passed = edit ? storyOk(ideal) && extras.every((x) => !len(x.a) || storyOk(x.a)) : storiesDone(ideal, extras);
+  const passed = storiesDone(ideal, extras) && (!edit || extras.every((x) => !len(x.a) || storyOk(x.a)));
   const toMain = () => { setView('main'); scroll.current?.scrollTo({ y: 0, animated: false }); };
   backRef.current = () => { if (view === 'write') { toMain(); return true; } return false; };
 
@@ -251,7 +253,7 @@ export function StoryStep({ ideal, extras, onChange, onNext, backRef, edit }: {
     if (after > before) setFresh(editing);
     toMain();
     haptic('success');
-    say(after >= 3 && before < 3 ? '세 장을 다 담았어요' : `이야기 한 장을 담았어요 · ${Math.min(after, 3)} / 3`);
+    say(after >= MIN_STORIES && before < MIN_STORIES ? '두 장을 다 담았어요' : `이야기 한 장을 담았어요 · ${Math.min(after, MIN_STORIES)} / ${MIN_STORIES}`);
   }
 
   const writing = view === 'write';
@@ -265,7 +267,7 @@ export function StoryStep({ ideal, extras, onChange, onNext, backRef, edit }: {
             <Settle i={0} k="main"><T v="stepTitleS">당신을 알아가는{'\n'}작은 이야기</T></Settle>
             <Settle i={1} k="main">
               <Text style={{ marginTop: 8, fontSize: 12, lineHeight: 18, color: colors.sub, fontVariant: ['tabular-nums'] }}>
-                이야기 <Text style={{ fontWeight: '600', color: colors.inverseStrong }}>{n}</Text> / 3장 · {COUNT[n]}
+                이야기 <Text style={{ fontWeight: '600', color: colors.inverseStrong }}>{Math.min(n, MIN_STORIES)}</Text> / {MIN_STORIES}장 · {COUNT[Math.min(n, MIN_STORIES)]}
               </Text>
             </Settle>
             <Settle i={2} k="main" style={{ marginTop: 20 }}>
@@ -276,7 +278,7 @@ export function StoryStep({ ideal, extras, onChange, onNext, backRef, edit }: {
                   const label = `이야기 ${k + 1}`;
                   if (x) return <Entry key={k} label={`${label} · ${topicOf(x.q)}`} q={x.q} a={x.a} fresh={fresh === k} onPress={() => openWrite(k)} onRemove={() => setRemoving(k)} />;
                   if (!basicOk) return <Blank key={k} label={label} lockWhy="기본 소개를 먼저 써 주세요" onPress={() => say('기본 소개를 먼저 써 주세요')} />;
-                  if (extras.length === k) return <Blank key={k} label={label} onPress={() => openSheet()} />;
+                  if (extras.length === k) return <Blank key={k} label={k >= MIN_STORIES - 1 ? `${label} · 선택` : label} onPress={() => openSheet()} />;
                   return <Blank key={k} label={label} lockWhy="앞 이야기를 먼저 담아 주세요" onPress={() => say('앞 이야기를 먼저 담아 주세요')} />;
                 })}
                 {extras.slice(2).map((x, i) => (
@@ -295,7 +297,7 @@ export function StoryStep({ ideal, extras, onChange, onNext, backRef, edit }: {
           <>
             <Settle i={0} k={`w${editing}`}><Text style={{ marginTop: 3, fontSize: 12, lineHeight: 16.8, fontWeight: '600', color: colors.sub }}>{eye}</Text></Settle>
             <Settle i={1} k={`w${editing}`} style={{ marginTop: 6, flexDirection: 'row', alignItems: 'flex-start', gap: 12 }}>
-              <T style={{ flex: 1, fontFamily: fontSerif, fontSize: 21, lineHeight: 31.5, letterSpacing: -1, color: colors.accentStrong }} accessibilityRole="header">{cur.q}</T>
+              <T style={{ flex: 1, fontWeight: '600', fontSize: 21, lineHeight: 31.5, letterSpacing: -1, color: colors.accentStrong }} accessibilityRole="header">{cur.q}</T>
               {editing >= 0 && (
                 <Pressable onPress={() => openSheet(editing)} accessibilityRole="button" hitSlop={6} style={({ pressed }) => ({ height: 32, marginTop: 2, paddingHorizontal: 12, borderRadius: 16, backgroundColor: pressed ? colors.muted : colors.bgSoft, justifyContent: 'center' })}>
                   <Text style={{ fontSize: 13, lineHeight: 18, fontWeight: '600', color: colors.textSecondary }}>질문 고르기</Text>
@@ -337,7 +339,7 @@ export function StoryStep({ ideal, extras, onChange, onNext, backRef, edit }: {
         <DockArea><Button label="이 이야기 담기" size="dock" disabled={!storyOk(cur.a)} onPress={save} /></DockArea>
       ) : (
         <DockArea note={!edit && passed ? '이야기는 나중에 내 프로필에서도 고칠 수 있어요.' : undefined}>
-          <Button label={passed ? (edit ? '완료' : '다음') : edit ? (len(ideal) >= MIN_STORY && !basicOk ? '기본 소개를 다시 써 주세요' : '기본 소개를 20자 이상 써 주세요') : `이야기 ${3 - n}장을 더 담아 주세요`} size="dock" disabled={!passed} onPress={onNext} />
+          <Button label={passed ? (edit ? '완료' : '다음') : edit && !basicOk ? (len(ideal) >= MIN_STORY ? '기본 소개를 다시 써 주세요' : '기본 소개를 20자 이상 써 주세요') : n < MIN_STORIES ? `이야기 ${MIN_STORIES - n}장을 더 담아 주세요` : '쓰다 만 이야기를 마저 써 주세요'} size="dock" disabled={!passed} onPress={onNext} />
         </DockArea>
       )}
       <QuestionSheet open={sheet} onClose={() => setSheet(false)} cat={cat} setCat={setCat} used={extras.map((x) => x.q)} onPick={pick} />

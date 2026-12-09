@@ -5,7 +5,7 @@
 //  · 고쳐서 재검토를 요청한 회원 → 시안 '프로필 확인 중' 카드 모양(세 단계 · 숨 쉬는 점). 신규 가입에는 쓰지 않는다(승인 절차 없음).
 import React from 'react';
 import { ScrollView, Text, View } from 'react-native';
-import { colors, fontSerif, layout } from '../../tokens';
+import { colors, layout } from '../../tokens';
 import { BreathingDots, Button, Icon, T } from '../../ui';
 import { usePreview, previewSelectors } from '../../lib/previewStore';
 
@@ -56,7 +56,7 @@ export function ProfileGate({ onRegister, suspended, reason }: { onRegister: () 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingTop: 40, paddingHorizontal: layout.gutter, paddingBottom: 30 }}>
       <StatusChip label={reviewing ? '재검토 중' : suspended ? '공개 중지' : '프로필 미등록'} tone={reviewing ? 'sky' : suspended ? 'red' : 'gray'} />
-      <T accessibilityRole="header" style={{ marginTop: 14, fontFamily: fontSerif, fontSize: 21, lineHeight: 31.5, letterSpacing: -0.6, color: colors.text }}>{title}</T>
+      <T accessibilityRole="header" style={{ marginTop: 14, fontWeight: '600', fontSize: 21, lineHeight: 31.5, letterSpacing: -0.6, color: colors.text }}>{title}</T>
       <T style={{ marginTop: 8, fontSize: 13, lineHeight: 23.4, color: colors.sub }}>{body}</T>
       {reviewing && (
         <View style={{ marginTop: 24, padding: 16, borderRadius: 16, backgroundColor: colors.bgSoft }}>

@@ -1,9 +1,9 @@
 // 야화 — 소개 채움(리뉴얼 1120). MY 사진 둘레 링(%)과 프로필 수정의 채움 카드(n/6)가 같은 6칸을 센다.
-// 칸: 대표 사진 · 사진 3장 · 기본 정보(필수 7개) · 음주 · 기본 소개 · 이야기 두 장
+// 칸: 대표 사진 · 사진 3장 · 기본 정보(필수 7개) · 음주 · 기본 소개 · 이야기 두 장 (+ 해시태그 — 표 0200이 있을 때만, 12-03)
 import { REQUIRED } from '../components/entry/DetailStep';
 import { storyOk } from '../components/entry/StoryStep';
 
-export type FillStep = 'photos' | 'details' | 'story';
+export type FillStep = 'photos' | 'details' | 'story' | 'tags';
 export type FillSlot = { done: boolean; hint: string; step: FillStep };
 
 export type FillInput = {
@@ -12,6 +12,7 @@ export type FillInput = {
   drinking?: string | null;
   ideal?: string | null;
   extras?: { a?: string | null }[] | null;
+  tags?: string[] | null;   // 나를 담은 해시태그 — null · 없으면 칸을 만들지 않는다(표 0200 전)
 };
 
 export function fillSlots(p: FillInput): FillSlot[] {
@@ -23,6 +24,7 @@ export function fillSlots(p: FillInput): FillSlot[] {
     { done: !!p.drinking, hint: '음주 여부를 알려 주면 대화가 편해져요.', step: 'details' },
     { done: storyOk(p.ideal ?? ''), hint: '기본 소개를 적으면 마음이 더 잘 닿아요.', step: 'story' },
     { done: (p.extras ?? []).filter((x) => storyOk(x.a ?? '')).length >= 2, hint: '이야기를 두 장 담으면 대화 거리가 생겨요.', step: 'story' },
+    ...(Array.isArray(p.tags) ? [{ done: p.tags.length > 0, hint: '해시태그를 고르면 겹치는 사람이 보여요.', step: 'tags' as const }] : []),
   ];
 }
 
@@ -30,3 +32,14 @@ export const fillRateOf = (p: FillInput) => {
   const s = fillSlots(p);
   return s.filter((x) => x.done).length / s.length;
 };
+
+// 인연 프로필 필수 개수(운영 요청 11-30) — 사진 2장 + 이야기 2장(기본 소개 + 고른 질문 1개).
+// 이미 프로필을 완성한 예전 회원 중 모자란 사람은 앱에 들어오면 ProfileFillRecheck부터 본다.
+// 예전 앱에서 쓴 짧은 글도 '답한 것'으로 센다(새로 저장할 때만 20자 규칙).
+export const REQUIRED_PHOTOS = 2;
+export function profileLacks(p: { photos?: string[] | null; ideal?: string | null; extras?: { a?: string | null }[] | null }) {
+  const has = (s?: string | null) => !!(s ?? '').trim();
+  const photos = p.photos?.length ?? 0;
+  const stories = (has(p.ideal) ? 1 : 0) + ((Array.isArray(p.extras) ? p.extras : []).some((x) => has(x?.a)) ? 1 : 0);
+  return { photos, stories, lacking: photos < REQUIRED_PHOTOS || stories < 2 };
+}

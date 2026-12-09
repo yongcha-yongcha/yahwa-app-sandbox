@@ -58,7 +58,7 @@ export function FilterChip({ head, sub, onPress, onClear, clearLabel }: { head: 
 // 작은 꼬리표 — tone:
 //  dark("대표"): 높이 24 · 모서리 12 · 좌우 8 · 600 12 흰 · #273037
 //  gold("쓰는 중 · N자"): 높이 24 · 모서리 12 · 600 11/16 · #F3EDDE + #6C582C
-//  gray("나"·"글쓴이"): 높이 20 · 모서리 6 · 좌우 6 · 600 11 #505C65 · #F1F4F6
+//  gray("나"·"작성자"): 높이 20 · 모서리 6 · 좌우 6 · 600 11 #505C65 · #F1F4F6
 //  sky: #D6EAF8 + #245D7E(같은 크기는 gray)
 export function Tag({ label, tone = 'gray', style }: { label: string; tone?: 'dark' | 'gold' | 'gray' | 'sky'; style?: StyleProp<ViewStyle> }) {
   const big = tone === 'dark' || tone === 'gold';

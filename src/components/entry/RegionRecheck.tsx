@@ -2,7 +2,7 @@
 // 인연 탭 안내(ProfileGate)와 같은 틀. 휠은 가입 · 프로필 수정과 같은 RegionWheel. 저장되면 바로 앱으로 넘어간다(닫기 없음).
 import React, { useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
-import { colors, fontSerif, layout } from '../../tokens';
+import { colors, layout } from '../../tokens';
 import { Button, T } from '../../ui';
 import { previewActions } from '../../lib/previewStore';
 import { updateUserProfileServer } from '../../lib/api';
@@ -37,7 +37,7 @@ export function RegionRecheck({ current, onDone }: { current?: string | null; on
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingTop: 40, paddingHorizontal: layout.gutter, paddingBottom: 30 }}>
       <StatusChip label="사는 곳 확인" tone="sky" />
-      <T accessibilityRole="header" style={{ marginTop: 14, fontFamily: fontSerif, fontSize: 21, lineHeight: 31.5, letterSpacing: -0.6, color: colors.text }}>사는 곳을 다시 알려 주세요.</T>
+      <T accessibilityRole="header" style={{ marginTop: 14, fontWeight: '600', fontSize: 21, lineHeight: 31.5, letterSpacing: -0.6, color: colors.text }}>사는 곳을 다시 알려 주세요.</T>
       <T style={{ marginTop: 8, fontSize: 13, lineHeight: 23.4, color: colors.sub }}>{'이제 시·군·구까지 고를 수 있어요.\n가까운 곳에 사는 인연을 더 잘 찾아 드릴게요.'}</T>
       <View style={{ marginTop: 24, paddingVertical: 14, paddingHorizontal: 16, borderRadius: 16, backgroundColor: colors.bgSoft }}>
         <Text style={{ fontSize: 12, lineHeight: 18, color: colors.mute }}>{picked ? '새로 고른 곳' : '지금 저장된 곳'}</Text>

@@ -3,7 +3,7 @@
 import React from 'react';
 import { Text, View } from 'react-native';
 import { Image } from 'expo-image';
-import { colors, fontSerif, radius } from '../../tokens';
+import { colors, radius } from '../../tokens';
 import { T } from '../../ui';
 import { FactIcon, type FactIconName } from './art';
 import { regionText, shownValue } from './profileOptions';
@@ -33,8 +33,8 @@ export function Facts({ p }: { p: BodyData }) {
   return (
     <View>
       <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', columnGap: 6 }}>
-        <Text accessibilityRole="header" style={{ fontFamily: fontSerif, fontSize: 30, lineHeight: 39, letterSpacing: -0.5, color: colors.text }}>{p.nickname || '나의 이름'}</Text>
-        {!!p.age && <Text style={{ fontFamily: fontSerif, fontSize: 30, lineHeight: 39, letterSpacing: -0.5, color: colors.text }}>・{p.age}세</Text>}
+        <Text accessibilityRole="header" style={{ fontWeight: '600', fontSize: 30, lineHeight: 39, letterSpacing: -0.5, color: colors.text }}>{p.nickname || '나의 이름'}</Text>
+        {!!p.age && <Text style={{ fontWeight: '600', fontSize: 30, lineHeight: 39, letterSpacing: -0.5, color: colors.text }}>・{p.age}세</Text>}
       </View>
       {!!p.job && (
         <View style={{ marginTop: 20, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -46,8 +46,9 @@ export function Facts({ p }: { p: BodyData }) {
           <FactIcon name="pin" /><Text style={line}>{regionText(p.region)}</Text>
         </View>
       )}
+      {!!facts.length && <Text accessibilityRole="header" style={{ marginTop: 40, fontSize: 13, lineHeight: 17, fontWeight: '600', color: colors.text }}>기본 정보</Text>}
       {!!facts.length && (
-        <View style={{ marginTop: 28, flexDirection: 'row', flexWrap: 'wrap', rowGap: 14 }}>
+        <View style={{ marginTop: 14, flexDirection: 'row', flexWrap: 'wrap', rowGap: 14 }}>
           {facts.map(([k, v]) => (
             <View key={k} style={{ width: '50%', paddingRight: 12, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               <FactIcon name={k} /><Text style={{ flex: 1, fontSize: 15, lineHeight: 22, color: colors.textSecondary }}>{v}</Text>
@@ -74,7 +75,7 @@ export function Stories({ p, first = 48 }: { p: BodyData; first?: number }) {
   p.stories.forEach((s, k) => {
     out.push(
       <View key={`q${k}`} style={{ marginTop: afterPhoto ? 0 : k === 0 ? first : 48 }}>
-        <T accessibilityRole="header" style={{ fontFamily: fontSerif, fontSize: 22, lineHeight: 35, color: colors.accentStrong }}>“{s.q}”</T>
+        <T accessibilityRole="header" style={{ fontWeight: '600', fontSize: 22, lineHeight: 35, color: colors.accentStrong }}>“{s.q}”</T>
         <T style={{ marginTop: 16, fontSize: 16, lineHeight: 28.8, color: colors.textSecondary }}>{s.a.trim()}</T>
       </View>,
     );

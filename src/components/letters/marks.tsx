@@ -3,7 +3,8 @@
 // · MarkPickRow: 편지 쓰기 위쪽 회색 버튼 한 줄(0곳 '고르기' → 1곳 '하나 더 고르기 1/2' → 2곳 '바꾸기') + 사용법(?) 버튼
 // · MarkGuide: 처음 한 번(기기 기억) · ? 버튼으로 다시 — 글 예시 · 사진 예시 + 이점 세 줄
 // · MarkSheet: 프로필과 같은 순서(대표 사진 → 이야기 · 사진 번갈아)로 읽다가 문장 · 사진을 눌러 고른다. 세 번째는 안내만
-// · MarkQuotes: 편지지 안(보내는 쪽 · 받는 쪽) — 고른 문장(밑줄 띠) · 사진(96 + 파란 줄) + 출처 한 줄
+// · MarkQuotes: 편지지 안(보내는 쪽 · 받는 쪽) — 고른 문장(밑줄 띠) · 사진(96 + 파란 줄) · 태그(진한 칩) + 출처 한 줄
+// 해시태그(0200, 12-03): 받는 사람이 고른 태그도 한 곳으로 고를 수 있다 — 대표 사진 다음 줄, 고르면 진한 회색 칩(시안 hashtag-mark-pick-1203)
 // 고른 곳은 그 순간의 사본으로 보낸다(서버가 받는 사람의 실제 프로필에 있는 것만 받는다).
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
@@ -14,6 +15,7 @@ import { BottomSheet, Button, Icon, NATIVE, reduceMotion, usePress } from '../..
 import { ProfilePhoto } from '../affinity/ProfilePhoto';
 import { keepAll } from '../affinity/ui';
 import type { LetterMark } from '../../lib/api';
+import { TagChip } from '../profile/Hashtags';
 
 export const MAX_MARKS = 2;
 const ORD = ['대표', '두 번째', '세 번째', '네 번째', '다섯 번째', '여섯 번째', '일곱 번째', '여덟 번째', '아홉 번째', '열 번째'];
@@ -21,22 +23,24 @@ const IDEAL_Q = '이런 사람에게 마음이 가요';   // 프로필(MatchProf
 
 // ── 받는 사람 프로필 → 고를 수 있는 조각(프로필과 같은 순서) ─────────────────
 type Story = { q: string; a: string };
-export type MarkSource = { photos: string[]; stories: Story[] };
-export function markSourceOf(fp: { photos?: string[] | null; intro_want?: string | null; headline?: string | null; extra_answers?: { q: string; a: string }[] | null } | null | undefined): MarkSource | null {
+export type MarkSource = { photos: string[]; stories: Story[]; tags: string[] };
+export function markSourceOf(fp: { photos?: string[] | null; intro_want?: string | null; headline?: string | null; extra_answers?: { q: string; a: string }[] | null } | null | undefined, tags?: string[] | null): MarkSource | null {
   if (!fp) return null;
   const ideal = fp.intro_want || fp.headline;
   const stories = [...(ideal ? [{ q: IDEAL_Q, a: ideal }] : []), ...((fp.extra_answers ?? []).filter((x) => x?.q && x?.a))];
   const photos = (fp.photos ?? []).filter(Boolean);
-  return photos.length || stories.length ? { photos, stories } : null;
+  const tg = (tags ?? []).filter(Boolean);
+  return photos.length || stories.length || tg.length ? { photos, stories, tags: tg } : null;
 }
 // 문장 나누기 — 줄바꿈과 마침표 · 물음표 · 느낌표 뒤. 마침표 없는 긴 답은 통째로 한 문장
 export function splitSentences(a: string): string[] {
   return a.split(/\n+/).flatMap((par) => par.match(/[^.!?。…~]+[.!?。…~]*/g) ?? []).map((x) => x.trim()).filter(Boolean);
 }
-type Block = { kind: 'photo'; n: number; url: string } | { kind: 'story'; si: number; q: string; lines: string[] };
+type Block = { kind: 'photo'; n: number; url: string } | { kind: 'story'; si: number; q: string; lines: string[] } | { kind: 'tags'; tags: string[] };
 function blocksOf(src: MarkSource): Block[] {
   const out: Block[] = [];
   if (src.photos[0]) out.push({ kind: 'photo', n: 0, url: src.photos[0] });
+  if (src.tags.length) out.push({ kind: 'tags', tags: src.tags });   // 프로필처럼 대표 사진 다음
   const rest = src.photos.slice(1);
   src.stories.forEach((st, i) => {
     out.push({ kind: 'story', si: i, q: st.q, lines: splitSentences(st.a) });
@@ -47,6 +51,7 @@ function blocksOf(src: MarkSource): Block[] {
 }
 const keyOfLine = (si: number, li: number) => `s${si}:${li}`;
 const keyOfPhoto = (n: number) => `p${n}`;
+const keyOfTag = (t: string) => `t:${t}`;
 type Pick = { key: string; mark: LetterMark };
 
 // ── 편지 쓰기 위쪽 버튼 줄 ─────────────────────────────────────────────
@@ -169,6 +174,7 @@ export function MarkSheet({ open, source, initial, onClose, onApply }: {
     setLimit(false);
     setPicks(initial.flatMap((m): Pick[] => {
       if (m.t === 'photo') return blocks.some((b) => b.kind === 'photo' && b.n === m.n && b.url === m.url) ? [{ key: keyOfPhoto(m.n), mark: m }] : [];
+      if (m.t === 'tag') return blocks.some((b) => b.kind === 'tags' && b.tags.includes(m.tag)) ? [{ key: keyOfTag(m.tag), mark: m }] : [];
       for (const b of blocks) {
         if (b.kind !== 'story' || b.q !== m.q) continue;
         const li = b.lines.indexOf(m.text);
@@ -195,7 +201,8 @@ export function MarkSheet({ open, source, initial, onClose, onApply }: {
   }
   const on = (key: string) => picks.some((x) => x.key === key);
   const first = picks[0]?.mark;
-  const cta = picks.length === MAX_MARKS ? '두 곳에 답하기' : !first ? '마음이 간 곳을 눌러 주세요' : first.t === 'line' ? '이 문장에 답하기' : '이 사진에 답하기';
+  const cta = picks.length === MAX_MARKS ? '두 곳에 답하기' : !first ? '마음이 간 곳을 눌러 주세요' : first.t === 'line' ? '이 문장에 답하기' : first.t === 'tag' ? '이 태그에 답하기' : '이 사진에 답하기';
+  const hasTags = blocks.some((b) => b.kind === 'tags');
   const photoW = Math.min(200, winW - 40);
 
   return (
@@ -207,13 +214,20 @@ export function MarkSheet({ open, source, initial, onClose, onApply }: {
           </Pressable>
           <Text accessibilityRole="header" style={{ position: 'absolute', left: 0, right: 0, textAlign: 'center', fontSize: 16, lineHeight: 20.8, fontWeight: '600', color: colors.text }}>마음이 간 곳</Text>
         </View>
-        <Text style={{ marginTop: -4, textAlign: 'center', fontSize: 13, lineHeight: 19.5, color: colors.sub }}>문장이나 사진을 두 곳까지 눌러 주세요</Text>
+        <Text style={{ marginTop: -4, textAlign: 'center', fontSize: 13, lineHeight: 19.5, color: colors.sub }}>{hasTags ? '문장 · 사진 · 태그를 두 곳까지 눌러 주세요' : '문장이나 사진을 두 곳까지 눌러 주세요'}</Text>
         <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16, paddingBottom: 24, gap: 24 }} showsVerticalScrollIndicator={false}>
           {blocks.map((b) => b.kind === 'photo' ? (
             <PickPhoto key={keyOfPhoto(b.n)} url={b.url} n={b.n} width={photoW} main={b.n === 0} on={on(keyOfPhoto(b.n))} onPress={() => toggle({ key: keyOfPhoto(b.n), mark: { t: 'photo', url: b.url, n: b.n } })} />
+          ) : b.kind === 'tags' ? (
+            <View key="tags">
+              <Text style={{ fontSize: 13, lineHeight: 17, fontWeight: '600', color: colors.text }}>나를 담은 해시태그</Text>
+              <View style={{ marginTop: 10, flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                {b.tags.map((t) => <TagChip key={t} tag={t} on={on(keyOfTag(t))} onPress={() => toggle({ key: keyOfTag(t), mark: { t: 'tag', tag: t } })} />)}
+              </View>
+            </View>
           ) : (
             <View key={`s${b.si}`}>
-              <Text style={[keepAll, { fontFamily: fontSerif, fontSize: 18, lineHeight: 27, color: colors.accentStrong }]}>“{b.q}”</Text>
+              <Text style={[keepAll, { fontWeight: '600', fontSize: 18, lineHeight: 27, color: colors.accentStrong }]}>“{b.q}”</Text>
               <Text style={[keepAll, { marginTop: 8, fontSize: 15, lineHeight: 25.5, color: colors.textSecondary }]}>
                 {b.lines.map((line, li) => {
                   const k = keyOfLine(b.si, li);
@@ -277,14 +291,16 @@ function PickChip({ mark, onRemove }: { mark: LetterMark; onRemove: () => void }
   return (
     <View style={{ flexShrink: 1, minWidth: 0, maxWidth: 168, height: 32, paddingLeft: 10, paddingRight: 2, borderRadius: 16, backgroundColor: colors.bgSoft, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
       {mark.t === 'line' ? (
-        <Text numberOfLines={1} style={{ flexShrink: 1, fontFamily: fontSerif, fontSize: 13, lineHeight: 18, color: colors.text }}>“{mark.text}”</Text>
+        <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 13, lineHeight: 18, fontWeight: '500', color: colors.text }}>“{mark.text}”</Text>
+      ) : mark.t === 'tag' ? (
+        <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 13, lineHeight: 18, fontWeight: '500', color: colors.text }}><Text style={{ color: colors.mute }}>#</Text>{mark.tag}</Text>
       ) : (
         <>
           <View style={{ marginLeft: -5, width: 22, height: 22, borderRadius: 5, overflow: 'hidden', backgroundColor: colors.muted }}><ProfilePhoto src={mark.url} width={22} height={22} radius={5} thumbWidth={120} /></View>
           <Text style={{ fontSize: 12, lineHeight: 18, fontWeight: '500', color: colors.sub }}>사진</Text>
         </>
       )}
-      <Pressable onPress={onRemove} hitSlop={8} accessibilityRole="button" accessibilityLabel="빼기" style={{ width: 28, height: 28, alignItems: 'center', justifyContent: 'center' }}>
+      <Pressable onPress={onRemove} hitSlop={8} accessibilityRole="button" accessibilityLabel="빼기" style={{ width: 28, height: 32, alignItems: 'center', justifyContent: 'center' }}>
         <Icon name="close" size={14} color={colors.mute} />
       </Pressable>
     </View>
@@ -307,6 +323,8 @@ export function MarkQuotes({ marks, who, from, onDetach, compact }: {
             <Text style={[keepAll, { fontFamily: fontSerif, fontSize: compact ? 14 : 15, lineHeight: compact ? 24 : 28, color: colors.inverseStrong }]}>
               <Text style={{ backgroundColor: colors.markLine }}>{m.text}</Text>
             </Text>
+          ) : m.t === 'tag' ? (
+            <View style={{ alignSelf: 'flex-start' }}><TagChip tag={m.tag} on /></View>
           ) : (
             <View style={{ width: size, paddingBottom: 8 }}>
               <View style={{ width: size, height: size, borderRadius: 10, overflow: 'hidden', backgroundColor: colors.muted }}>
@@ -315,10 +333,10 @@ export function MarkQuotes({ marks, who, from, onDetach, compact }: {
               <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 3, borderRadius: 2, backgroundColor: colors.btnPrimaryBg }} />
             </View>
           )}
-          <View style={{ marginTop: m.t === 'line' ? 6 : 8, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+          <View style={{ marginTop: m.t === 'photo' ? 8 : 6, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
             <Icon name="pencil" size={14} color={colors.mute} />
             <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 12, lineHeight: 18, color: colors.mute }}>
-              {m.t === 'line' ? `${who}의 ‘${m.q}’에서` : `${who}의 ${ORD[m.n] ?? `${m.n + 1}번째`} 사진`}
+              {m.t === 'line' ? `${who}의 ‘${m.q}’에서` : m.t === 'tag' ? `${who}의 해시태그에서` : `${who}의 ${ORD[m.n] ?? `${m.n + 1}번째`} 사진`}
             </Text>
             {!!onDetach && (
               <Pressable onPress={() => onDetach(i)} hitSlop={10} accessibilityRole="button" accessibilityLabel="떼기" style={{ marginLeft: 'auto' }}>

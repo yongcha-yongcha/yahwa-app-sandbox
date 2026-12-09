@@ -4,7 +4,7 @@ export const COMPANY_INFO = {
   name: '야화컴퍼니(주)',
   ceo: '강규원, 조찬희',
   bizNo: '102-88-03766',
-  mailOrderNo: '',  // 통신판매업 신고 전(1119) — 신고하면 번호를 넣는다
+  mailOrderNo: '제2026-서울서초-4126호',  // 통신판매업 신고증(서초구청, 2026-12-04)
   address: '서울특별시 서초구 마방로10길 18-16, 4층(양재동, 진우빌딩)',
   phone: '',
   email: 'admin@yahwacompany.com',

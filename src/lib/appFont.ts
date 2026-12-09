@@ -9,7 +9,7 @@
 //    안드로이드는 fontFamily와 fontWeight를 같이 주면 가짜 굵게가 겹치므로 fontWeight는 normal로 둔다.)
 // 글꼴 로딩 전에는 바꿔 끼우지 않는다 — 없는 글꼴 이름을 쓰면 iOS가 경고를 띄운다.
 //
-// 리뉴얼(1120) — 제목은 고운바탕(명조) Bold(11-22 Regular → Bold). 화면은 fontFamily: fontSerif(tokens)만 주면 된다(명조는 이 굵기 하나).
+// 리뉴얼(1120) — 고운바탕(명조) Bold. 12-01부터 편지(편지지 글 · 편지 첫 줄 · 마음이 간 곳)와 웰컴 문구에만 쓴다. 화면은 fontFamily: fontSerif(tokens)만 주면 된다(명조는 이 굵기 하나).
 // · 앱: FONT_FILES에 같이 올린다. 명조 글자는 Pretendard 굵기 고르기를 건너뛰고, 세로 위치 보정은 고운바탕 높이로 따로 계산한다(Bold도 Regular와 높이값이 같다).
 //   명조 Text 안에 끼운 Text는 글꼴을 따로 안 주면 명조를 물려받는다.
 // · 웹: public/fonts/GowunBatang-Bold-core·rest.woff2(자주 쓰는 글자 · 나머지로 나눔)를 @font-face(public/index.html)로 올리고, 글꼴을 직접 지정한 글자는 전역 Pretendard 덮어쓰기에서 뺀다.

@@ -5,7 +5,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, AppState, useWindowDimensions } from 'react-native';
 import { Image as ExpoImage } from 'expo-image';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { colors } from '../tokens';
 import { showReward } from '../components/RewardLayer';
 import { ContactBlockAutoPrompt } from '../components/ContactBlockGate';
@@ -15,15 +15,16 @@ import { useLeafPricing } from '../lib/leafPricing';
 import { HIDE_IOS_CURRENCY } from '../lib/flags';
 import { thumbUrl } from '../lib/img';
 import { fetchMe, claimDeckReadReward, type MatchPrefs } from '../lib/api';
-import { BATCH_SIZE, SLOT_HOURS, batchKey, kstHour, visibleCount, serverNow, syncServerClock, fetchMyDeck, fetchDeckNextAvailable, type DeckRow } from '../lib/deck';
+import { BATCH_SIZE, SLOT_HOURS, batchKey, kstHour, visibleCount, serverNow, syncServerClock, fetchMyDeck, fetchDeckNextAvailable, fetchDeckGoneSlots, replaceGoneSlot, type DeckRow } from '../lib/deck';
 import { appNav } from '../lib/appNav';
 import { markViewed } from '../lib/viewed';
 import { useMyLetters } from '../lib/letters';
 import { usePairs } from '../lib/pairs';
 import type { FriendProfile } from '../lib/api';
 import { DiscoveryDeck, type BalanceProps, type DiscoveryPerson, type PendingCard, type Relation } from '../components/affinity/DiscoveryGrid';
-import { useMyBalance, usePickBalance } from '../lib/balance';
-import { setBalanceOpened, useBalanceLook, useBalanceOpened } from '../components/affinity/balance/state';
+import { sideOfChip, useBalanceChips, useBalanceEverPicked, useMyBalance, usePickBalance } from '../lib/balance';
+import { useMyHashtags } from '../lib/hashtags';
+import { setBalanceOpened, useBalanceOpened } from '../components/affinity/balance/state';
 import { RestingCard } from '../components/affinity/HomeCards';
 import { useHiddenIds } from '../components/affinity/hidden';
 import { markDeckViewed, useDeckViewedIds } from '../components/affinity/deckViewed';
@@ -66,6 +67,8 @@ export function useTodayDeck() {
   // 앱은 후보 전체를 받지 않는다(회원 프로필 전체 노출·취향을 바꿔 새 사람을 보던 우회 차단, 1026). 취향은 다음 정오 배치부터 반영
   const deckQ = useQuery({ queryKey: ['my-deck', myUid ?? 'guest', key], queryFn: fetchMyDeck, staleTime: 60_000 });
   const nextQ = useQuery({ queryKey: ['deck-next', myUid ?? 'guest', key], queryFn: fetchDeckNextAvailable, enabled: !!myUid, staleTime: 60_000 });
+  // 더 볼 수 없게 된 자리(0190) — 그 자리에는 '다시 소개받기' 카드를 둔다
+  const goneQ = useQuery({ queryKey: ['deck-gone', myUid ?? 'guest', key], queryFn: fetchDeckGoneSlots, enabled: !!myUid, staleTime: 60_000 });
   const batch = useMemo(
     () => (deckQ.data ?? []).filter((r) => r.slot != null).sort((x, y) => (x.slot ?? 0) - (y.slot ?? 0)) as FriendProfile[],
     [deckQ.data],
@@ -75,8 +78,10 @@ export function useTodayDeck() {
     // 추가로 받은 사람(리프 1명·보너스 1명, 0174) — 받은 순서대로 뒤에 붙는다
     const extras = (deckQ.data ?? []).filter((r) => !!r.extra).sort((x, y) => (x.extra_at ?? '').localeCompare(y.extra_at ?? ''));
     // '이 인연 숨기기'로 뺀 사람은 오늘의 인연에서 보이지 않는다
-    return [...batch.slice(0, visibleN), ...extras].filter((p) => !hidden.has(p.user_id)) as FriendProfile[];
+    // 시간대는 자리 번호(slot)로 정한다 — 중간에 빈자리가 있어도 뒤 사람이 앞 시간대로 당겨지지 않게(1123)
+    return [...batch.filter((p) => ((p as DeckRow).slot ?? 0) < visibleN), ...extras].filter((p) => !hidden.has(p.user_id)) as FriendProfile[];
   }, [batch, visibleN, deckQ.data, hidden]);
+  const gone = useMemo(() => (goneQ.data ?? []).filter((s) => s < visibleN), [goneQ.data, visibleN]);
   // 다음 추가 소개가 있는지(비회원은 눌러서 로그인 안내)
   const hasNext = !myUid || !!nextQ.data;
 
@@ -86,7 +91,7 @@ export function useTodayDeck() {
     || (['religion', 'politics', 'drinking', 'smoking'] as const).some((k) => !!pf[k] && pf[k] !== '상관없음'));
   // 리프 추가 소개를 이미 받았는지(배치당 1명)
   const paidExtraIds = useMemo(() => new Set((deckQ.data ?? []).filter((r) => r.extra === 'paid').map((r) => r.user_id)), [deckQ.data]);
-  return { now, batch, visible, visibleN, key, hasNext, paidExtraIds, prefsActive, isLoading: deckQ.isLoading };
+  return { now, batch, visible, visibleN, gone, key, hasNext, paidExtraIds, prefsActive, isLoading: deckQ.isLoading };
 }
 
 // 화면 표기용 — 이용안내(AffinityGuide)가 같은 값을 쓴다.
@@ -128,7 +133,7 @@ function DeckInner({ onOpenProfile, onOpenCharge }: { onOpenProfile?: (userId: s
   const leaf = usePreview(previewSelectors.leafBalance);
   const qc = useQueryClient();
 
-  const { now: deckNow, batch, visible: deck, visibleN, key: batchK, hasNext, paidExtraIds, prefsActive, isLoading } = useTodayDeck();
+  const { now: deckNow, batch, visible: deck, visibleN, gone, key: batchK, hasNext, paidExtraIds, prefsActive, isLoading } = useTodayDeck();
   const flow = useSendInterestFlow();
   const lettersQ = useMyLetters();
   const pairs = usePairs();
@@ -142,6 +147,18 @@ function DeckInner({ onOpenProfile, onOpenCharge }: { onOpenProfile?: (userId: s
   const hiddenIds = useHiddenIds();
   const buyExtraMut = useBuyExtraFriendMutation();
   const [extraOpen, setExtraOpen] = useState(false);
+  // 빈자리 다시 소개받기(무료, 0190) — 그 자리에 새 사람이 들어온다
+  const replaceMut = useMutation({
+    mutationFn: replaceGoneSlot,
+    onSuccess: (r) => {
+      qc.invalidateQueries({ queryKey: ['my-deck'] });
+      qc.invalidateQueries({ queryKey: ['deck-gone'] });
+      qc.invalidateQueries({ queryKey: ['deck-next'] });
+      if (r.ok) previewActions.showToast('새로운 인연이 도착했어요.', 2200);
+      else previewActions.showToast(r.reason === 'empty' ? '지금은 새로 소개할 인연이 없어요.' : '잠시 후 다시 시도해주세요', 2200);
+    },
+    onError: () => previewActions.showToast('잠시 후 다시 시도해주세요', 2200),
+  });
 
   // 8명 모두 읽기 → 3리프(0147). 서버가 이번 배치 기간의 실제 열람 기록으로 확인한다.
   useEffect(() => {
@@ -223,16 +240,37 @@ function DeckInner({ onOpenProfile, onOpenCharge }: { onOpenProfile?: (userId: s
   const hourNow = kstHour(deckNow);
   const pending = useMemo<PendingCard[]>(() => {
     const hours = hourNow >= 12 ? SLOT_HOURS.filter((x) => x > hourNow).flatMap((x) => [x, x]) : [];
-    const later = batch.slice(visibleN).filter((p) => !hiddenIds.has(p.user_id));
-    return hours.map((hour, i) => ({ hour, hoursLeft: hour - hourNow, photo: later[i]?.photos?.[0] ?? null }));
+    // i번째 대기 카드 = 자리 visibleN + i (빈자리면 사진 없이)
+    const bySlot = new Map(batch.map((p) => [(p as DeckRow).slot ?? -1, p] as const));
+    return hours.map((hour, i) => {
+      const p = bySlot.get(visibleN + i);
+      return { hour, hoursLeft: hour - hourNow, photo: p && !hiddenIds.has(p.user_id) ? p.photos?.[0] ?? null : null };
+    });
   }, [hourNow, batch, visibleN, hiddenIds]);
+
+  // 오늘의 밸런스(1번 인연 앞 칸) — 서버(0196)가 오늘의 질문을 주면 카드를 넣는다. 고르면 같은 쪽을 고른 한 사람이 1번 칸에 온다
+  const myBalance = useMyBalance(batchK);
+  const bal = myBalance.data ?? null;
+  const pickMut = usePickBalance(batchK);
+  const balanceOpenedLocal = useBalanceOpened(batchK);
+  // 한 번도 답하지 않은 사람에게만 '왼쪽에 오늘의 밸런스가 있어요' 말풍선(답하면 다시 안 뜬다)
+  const everPicked = useBalanceEverPicked(bal);
+  // 해시태그 안내 — 표(0200)가 있고 아직 하나도 안 고른 사람(안내를 닫았는지는 덱이 기기 기록으로 본다)
+  const myTags = useMyHashtags().data;
+  // 밸런스로 소개받은 사람 — 오늘의 인연 목록 뒤에 붙인다(DiscoveryDeck이 1번 칸으로 옮긴다)
+  const deckAll = useMemo<FriendProfile[]>(() => {
+    const intro = bal?.profile;
+    if (!intro || hiddenIds.has(intro.user_id) || deck.some((p) => p.user_id === intro.user_id)) return deck;
+    return [...deck, { ...intro, slot: null, extra: 'balance', extra_at: null } as unknown as FriendProfile];
+  }, [deck, bal?.profile, hiddenIds]);
+  // 오늘 참여한 사람들의 고른 답 칩
+  const chips = useBalanceChips(batchK, deckAll.map((p) => p.user_id)).data;
 
   // 사람 카드 — 공개 시간이 지난 카드는 '열기 전'(흐린 사진), 홈에서 열면 '연 뒤'(선명한 사진). 비회원은 늘 열기 전
   const letters = lettersQ.data;
-  const myBalanceChip = useMyBalance(batchK).data?.chip ?? null;
-  const people = useMemo<DiscoveryPerson[]>(() => deck.map((p) => {
-    const i = batch.findIndex((b) => b.user_id === p.user_id);
-    const hour = i >= 0 && i < BATCH_SIZE ? SLOT_HOURS[Math.floor(i / 2)] : null;
+  const people = useMemo<DiscoveryPerson[]>(() => deckAll.map((p) => {
+    const slot = (p as DeckRow).slot;
+    const hour = slot != null && slot < BATCH_SIZE ? SLOT_HOURS[Math.floor(slot / 2)] : null;
     const pair = pairs.get(p.user_id);
     const sent = flow.alreadySent(p.user_id);
     const mine = (letters ?? []).filter((l) => l.other_id === p.user_id);
@@ -246,15 +284,17 @@ function DeckInner({ onOpenProfile, onOpenCharge }: { onOpenProfile?: (userId: s
     };
     return {
       id: p.user_id,
+      slot: slot ?? null,
       name: p.nickname,
       age: p.age,
       photo: p.photos?.[0],
       opened: !isGuest && (revealedIds.has(p.user_id) || viewedIds.has(p.user_id)),
       hour,
-      extra: (p as DeckRow).extra ?? null,
+      extra: ((p as DeckRow).extra ?? null) as DiscoveryPerson['extra'],
       // 오늘의 밸런스에 참여한 사람은 고른 답 칩('부먹파') — 내 답과 같으면 '같이 부먹파'
-      balanceChip: (p as DeckRow).balance_chip ?? null,
-      balanceSame: !!myBalanceChip && (p as DeckRow).balance_chip === myBalanceChip,
+      balanceChip: chips?.get(p.user_id) ?? null,
+      balanceSide: sideOfChip(bal?.question, chips?.get(p.user_id) ?? ''),
+      balanceSame: !!bal?.chip && chips?.get(p.user_id) === bal.chip,
       region: regionText(p.region),
       scene: sceneOf(p),
       verified: !!p.basic_verified,
@@ -263,25 +303,20 @@ function DeckInner({ onOpenProfile, onOpenCharge }: { onOpenProfile?: (userId: s
     };
   // flow.alreadySent는 관심 목록(pairs와 같은 쿼리)과 방금 보낸 낙관적 기록을 읽는다 — pairs가 바뀌면 함께 다시 계산된다
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [deck, batch, pairs, letters, revealedIds, viewedIds, isGuest, myBalanceChip]);
+  }), [deckAll, batch, pairs, letters, revealedIds, viewedIds, isGuest, chips, bal?.chip, bal?.question]);
 
-  // 오늘의 밸런스(1번 인연 앞 칸) — 표지를 열면 뒤집히고, 고르면 같은 쪽을 고른 한 사람이 바로 다음 칸에 온다
-  const balanceLook = useBalanceLook();
-  const balanceOpenedLocal = useBalanceOpened(batchK);
-  const myBalance = useMyBalance(batchK);
-  const pickMut = usePickBalance();
-  const balancePick = myBalance.data?.choice ?? '';
   const [, bm, bd] = batchK.split('-');
-  const balance: BalanceProps = {
-    look: balanceLook,
-    opened: balanceOpenedLocal || !!balancePick,   // 참여 전엔 늘 표지부터, 참여한 뒤엔 결과 면 그대로
-    introId: myBalance.data?.profile_id ?? null,
-    pick: balancePick,
+  const balance: BalanceProps | undefined = bal ? {
+    q: bal.question,
+    opened: balanceOpenedLocal || !!bal.choice,   // 참여 전엔 늘 표지부터, 참여한 뒤엔 결과 면 그대로
+    introId: bal.profile?.user_id ?? null,
+    // 누르는 즉시 고른 모습으로(서버 응답을 기다리지 않는다). 실패하면 고르기 전으로 돌아간다
+    pick: bal.choice ?? (pickMut.isPending ? pickMut.variables ?? '' : ''),
     date: `${Number(bm)}월 ${Number(bd)}일`,
     busy: pickMut.isPending,
     onOpen: () => { if (requireAuth('오늘의 밸런스는 로그인 후 할 수 있어요')) setBalanceOpened(batchK, true); },
     onPick: (k) => pickMut.mutate(k, { onError: () => previewActions.showToast('잠시 후 다시 시도해주세요', 2200) }),
-  };
+  } : undefined;
 
   // 카드 높이(Home Fit) — 버튼 줄(12 + 52 + 12 + 16)과 하단 메뉴를 뺀 높이 전부. 폭의 1.65배까지만(남으면 그 사이 가운데)
   const w = box.w || winW;
@@ -296,7 +331,7 @@ function DeckInner({ onOpenProfile, onOpenCharge }: { onOpenProfile?: (userId: s
       <ContactBlockAutoPrompt />
       {isLoading || !box.h ? (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: gnbSpace }}><BreathingDots /></View>
-      ) : deck.length === 0 && pending.length === 0 ? (
+      ) : deck.length === 0 && pending.length === 0 && gone.length === 0 ? (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 30, paddingBottom: gnbSpace }}>
           <T v="body2Reading" color={colors.sub} center>{prefsActive
             ? '나의 취향에 맞는 인연이 아직 없어요.\n오른쪽 위 취향 설정에서 조건을 넓혀 보세요.'
@@ -307,6 +342,12 @@ function DeckInner({ onOpenProfile, onOpenCharge }: { onOpenProfile?: (userId: s
           <DiscoveryDeck
             people={people}
             pending={pending}
+            gone={gone.map((slot) => ({ slot, hour: SLOT_HOURS[Math.floor(slot / 2)] }))}
+            onReplaceGone={(slot) => replaceMut.mutate(slot)}
+            balance={balance}
+            balanceTip={everPicked === false}
+            hashtagTip={Array.isArray(myTags) && myTags.length === 0 && !myBalance.isLoading}
+            replacing={replaceMut.isPending ? replaceMut.variables ?? null : null}
             batchKey={batchK}
             width={w}
             cardHeight={cardH}
@@ -314,7 +355,6 @@ function DeckInner({ onOpenProfile, onOpenCharge }: { onOpenProfile?: (userId: s
             onProfile={openProfile}
             onLetter={(letterId) => appNav({ kind: 'letterDetail', letterId })}
             onPending={(h) => previewActions.showToast(`${h}시에 만날 수 있어요.`, 2200)}
-            balance={balance}
             more={{
               count: EXTRA_COUNT,
               done: paidExtraIds.size > 0,

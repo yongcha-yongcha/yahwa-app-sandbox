@@ -4,7 +4,7 @@
 //   신규 가입에는 쓰지 않는다(대표 결정 11-20: 승인 절차 없음). 프로필을 고쳐 재검토를 요청했으면 '확인 중', 아니면 '공개 중지'.
 import React, { useEffect, useRef } from 'react';
 import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { colors, fontSerif } from '../../tokens';
+import { colors } from '../../tokens';
 import { usePreview, previewSelectors } from '../../lib/previewStore';
 import { NATIVE, reduceMotion, usePress, useTabBarClearance } from '../../ui';
 import { RIcons } from './icons';
@@ -26,7 +26,7 @@ function CardButton({ label, tone, onPress }: { label: string; tone: 'primary' |
 export function RestingCard({ onOpenVisibility }: { onOpenVisibility?: () => void }) {
   return (
     <View style={{ marginTop: 8, marginHorizontal: 30, paddingVertical: 24, paddingHorizontal: 20, borderRadius: 20, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface }}>
-      <Text accessibilityRole="header" style={{ marginBottom: 14, fontFamily: fontSerif, fontSize: 22, lineHeight: 34.1, color: colors.text }}>잠시 쉬어가는 중이에요.</Text>
+      <Text accessibilityRole="header" style={{ marginBottom: 14, fontWeight: '600', fontSize: 22, lineHeight: 34.1, color: colors.text }}>잠시 쉬어가는 중이에요.</Text>
       <Text style={{ marginBottom: 22, fontSize: 14, lineHeight: 25.2, color: colors.sub }}>준비가 되면 다시 새로운 인연을 만나보세요.</Text>
       <CardButton tone="primary" label="다시 공개하기" onPress={onOpenVisibility} />
     </View>
@@ -78,7 +78,7 @@ export function SuspendedCard({ reason, onEdit }: { reason?: string | null; onEd
           <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: reviewing ? colors.accent : colors.mute }} />
           <Text style={{ fontSize: 12, lineHeight: 16, fontWeight: '600', color: reviewing ? colors.accentStrong : colors.textSecondary }}>{reviewing ? '확인 중' : '공개 중지'}</Text>
         </View>
-        <Text accessibilityRole="header" style={{ marginTop: 12, fontFamily: fontSerif, fontSize: 21, lineHeight: 30.45, letterSpacing: -0.5, color: colors.text }}>
+        <Text accessibilityRole="header" style={{ marginTop: 12, fontWeight: '600', fontSize: 21, lineHeight: 30.45, letterSpacing: -0.5, color: colors.text }}>
           {reviewing ? '프로필을 확인하고 있어요' : '프로필 공개가 잠시 중지됐어요'}
         </Text>
         <Text style={{ marginTop: 6, fontSize: 13, lineHeight: 20.8, color: colors.sub }}>

@@ -5,21 +5,24 @@
 // (사진이 1장뿐이면 같은 사진을 반복하지 않고 없는 자리는 건너뛴다)
 // 프로필 상세(전체 화면)와 내 프로필 미리보기가 같은 컴포넌트를 쓴다. 오늘의 인연 카드는 affinity/DeckCard.
 import { ScaleMark } from './affinity/balance/ScaleMark';
-import { iAmChip } from './affinity/balance/content';
+import { iAmChip, type BalanceSide } from './affinity/balance/content';
 import React, { memo, useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, Animated } from 'react-native';
-import { colors, ease, fontSerif } from '../tokens';
+import { colors, ease } from '../tokens';
 import { NATIVE } from '../ui';
 import { ProfilePhoto } from './affinity/ProfilePhoto';
 import { VerificationSeal, CredentialSymbol, CertBadge, RIcons } from './affinity/icons';
 import { VerificationDialog, CertDialog, type Credential, type VerificationTarget } from './affinity/Verification';
 import { LS, profileInk, pressFx, exactColor, keepAll } from './affinity/ui';
 import { FactIcon, type FactIconName } from './entry/art';
+import { ProfileHashtags } from './profile/Hashtags';
 import { originalPhoto } from '../lib/img';
 import { useThemeTick } from '../lib/theme';
 
 export type FullProfileData = {
   nickname: string;
+  tags?: string[] | null;        // 나를 담은 해시태그(0200) — 고른 사람만
+  myTags?: string[] | null;      // 보는 사람의 태그 — 있으면 일치하는 태그를 진하게(내 프로필은 비운다)
   age?: number | null;
   region?: string | null;
   mbti?: string | null;
@@ -231,7 +234,7 @@ export const FullProfile = memo(function FullProfile({
 
 // ── 상대 프로필 본문(리뉴얼 1120 · 시안 #match-profile, spec-dating §3.3) ──
 // 대표 사진 한 장(폭 × 400, 모서리 20) → 이름 ・나이 + 인증 배지 → 호감 칩 → 직업 → 사는 곳 → 정보 2열 → 질문 · 답과 사진이 번갈아.
-// 대표가 아닌 사진은 이야기 사이마다 한 장씩, 남으면 마지막 이야기 뒤. 성별 · 해시태그는 보여 주지 않는다.
+// 대표가 아닌 사진은 이야기 사이마다 한 장씩, 남으면 마지막 이야기 뒤. 성별은 보여 주지 않는다. 해시태그는 정보 2열 다음(0200, 고른 사람만).
 export type LikeChip = 'received' | 'mutual' | 'sent' | null;
 const DRINK_TEXT: Record<string, string> = { 안마심: '술 안 마심', 가끔: '술 가끔', 즐김: '술 즐김' };
 
@@ -251,11 +254,12 @@ function LikeChipView({ kind, name }: { kind: Exclude<LikeChip, null>; name: str
   );
 }
 
-export const MatchProfile = memo(function MatchProfile({ p, width, like, balanceChip, onNameY }: {
+export const MatchProfile = memo(function MatchProfile({ p, width, like, balanceChip, balanceSide = 'a', onNameY }: {
   p: FullProfileData;
   width: number;                       // 콘텐츠 폭(화면 − 40)
   like: LikeChip;
   balanceChip?: string | null;         // 오늘의 밸런스에 참여한 사람 — 그 사람이 고른 답 '전 부먹파예요'
+  balanceSide?: BalanceSide;           // 그 답이 오늘 질문의 어느 쪽인지(저울 기울기)
   onNameY?: (bottomY: number) => void; // 이름 줄 아래 끝(본문 기준) — 머리 줄에 이름을 띄울 때 쓴다
 }) {
   const [certOpen, setCertOpen] = useState(false);
@@ -286,8 +290,8 @@ export const MatchProfile = memo(function MatchProfile({ p, width, like, balance
   };
   stories.forEach((st, i) => {
     blocks.push(
-      <View key={`st${i}`} style={{ marginTop: prev === 'facts' ? 48 : prev === 'photo' ? 40 : 25 }}>
-        <Text accessibilityRole="header" lineBreakStrategyIOS="hangul-word" style={{ fontFamily: fontSerif, fontSize: 22, lineHeight: 35, color: colors.accentStrong, ...keepAll }}>“{st.q}”</Text>
+      <View key={`st${i}`} style={{ marginTop: prev === 'facts' ? 60 : prev === 'photo' ? 40 : 25 }}>
+        <Text accessibilityRole="header" lineBreakStrategyIOS="hangul-word" style={{ fontWeight: '600', fontSize: 22, lineHeight: 35, color: colors.accentStrong, ...keepAll }}>“{st.q}”</Text>
         <Text lineBreakStrategyIOS="hangul-word" style={{ marginTop: 16, fontSize: 16, lineHeight: 28.8, color: colors.textSecondary, ...keepAll }}>{st.a}</Text>
       </View>,
     );
@@ -302,7 +306,7 @@ export const MatchProfile = memo(function MatchProfile({ p, width, like, balance
         <ProfilePhoto src={originalPhoto(p.photos[0])} width={width} height={400} radius={20} position={{ top: '40%', left: '50%' }} />
       </View>
       <View onLayout={(e) => onNameY?.(e.nativeEvent.layout.y + e.nativeEvent.layout.height)} style={{ marginTop: 28, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <Text accessibilityRole="header" numberOfLines={1} style={{ flexShrink: 1, fontFamily: fontSerif, fontSize: 30, lineHeight: 39, letterSpacing: -0.5, color: colors.text }}>
+        <Text accessibilityRole="header" numberOfLines={1} style={{ flexShrink: 1, fontWeight: '600', fontSize: 30, lineHeight: 39, letterSpacing: -0.5, color: colors.text }}>
           {p.nickname}
           {p.age != null && <Text>{' '}·{p.age}세</Text>}
         </Text>
@@ -313,11 +317,11 @@ export const MatchProfile = memo(function MatchProfile({ p, width, like, balance
         )}
       </View>
       {(!!like || !!balanceChip) && (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 8 }}>
+        <View style={{ marginTop: 6, flexDirection: 'row', flexWrap: 'wrap', columnGap: 8 }}>
           {like && <LikeChipView kind={like} name={p.nickname} />}
           {!!balanceChip && (
             <View accessibilityLabel={`오늘의 밸런스, ${iAmChip(balanceChip)}`} style={{ alignSelf: 'flex-start', marginTop: 12, height: 28, borderRadius: 14, paddingLeft: 8, paddingRight: 12, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.bgSoft }}>
-              <ScaleMark tilt={balanceChip} size={14} />
+              <ScaleMark side={balanceSide} size={14} />
               <Text style={{ fontSize: 12, lineHeight: 16, fontWeight: '600', color: colors.text }}>{iAmChip(balanceChip)}</Text>
             </View>
           )}
@@ -335,8 +339,9 @@ export const MatchProfile = memo(function MatchProfile({ p, width, like, balance
           <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 14, lineHeight: 20, color: colors.textSecondary }}>{region}</Text>
         </View>
       )}
+      {!!facts.length && <Text accessibilityRole="header" style={{ marginTop: 40, fontSize: 13, lineHeight: 17, fontWeight: '600', color: colors.text }}>기본 정보</Text>}
       {!!facts.length && (
-        <View accessibilityLabel="정보" style={{ marginTop: 28, flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 14 }}>
+        <View accessibilityLabel="정보" style={{ marginTop: 14, flexDirection: 'row', flexWrap: 'wrap', columnGap: 12, rowGap: 14 }}>
           {facts.map((f) => (
             <View key={f.key} accessibilityLabel={`${f.key} ${f.value}`} style={{ width: cellW, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               {f.icon}
@@ -345,6 +350,7 @@ export const MatchProfile = memo(function MatchProfile({ p, width, like, balance
           ))}
         </View>
       )}
+      {!!p.tags?.length && <ProfileHashtags tags={p.tags} mine={p.myTags} />}
       {blocks}
       <CertDialog open={certOpen} name={p.nickname} basic={p.basicVerified} credentials={p.credentials} onClose={() => setCertOpen(false)} />
     </View>

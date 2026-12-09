@@ -18,6 +18,7 @@ import { useSendLetterMutation, useReplyLetterMutation, showLetterError, useMyLe
 import { useFriendProfile } from '../lib/hooks';
 import { useQueryClient } from '@tanstack/react-query';
 import { MarkGuide, MarkPickRow, MarkQuotes, MarkSheet, markGuideSeen, markSourceOf } from '../components/letters/marks';
+import { useUserHashtags } from '../lib/hashtags';
 import { ContactTile, CostChip, LetterPaper, LetterPersonRow, Ruled, letterDate, letterDaysLeft, paper } from '../components/letters/ui';
 import { showActionFeedback } from '../components/ActionFeedback';
 import { keepAll } from '../components/affinity/ui';
@@ -86,7 +87,8 @@ export function LetterCompose({ receiver, mode, letterId, invitedReply, onBack, 
   const qc = useQueryClient();
   const marksOn = useLetterMarksSupported() && !isReply;
   const receiverQ = useFriendProfile(marksOn ? receiver.id : null);
-  const markSource = marksOn ? markSourceOf(receiverQ.data as any) : null;
+  const receiverTags = useUserHashtags(marksOn ? receiver.id : null).data;   // 0200 — 표가 없으면 null(태그 줄 없음)
+  const markSource = marksOn ? markSourceOf(receiverQ.data as any, receiverTags) : null;
   const [markOpen, setMarkOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   function openMarks() {

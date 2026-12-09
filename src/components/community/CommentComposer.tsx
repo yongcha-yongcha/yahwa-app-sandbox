@@ -8,7 +8,7 @@
 // 음성 댓글(시안 .an-mic · .an-voice, 0188): 글 칸 오른쪽 마이크 36(아이콘 22, 고치는 중엔 없음) → 글쓰기와 같은 녹음 시트 →
 //   알약 바로 위(답글 바 아래)에 재생 줄 + '지우기'(13/500 글자-연), 아래 8. 음성만 있어도 보낼 수 있다.
 import React, { useEffect, useState } from 'react';
-import { View, Text, Pressable, TextInput, Platform } from 'react-native';
+import { Animated, View, Text, Pressable, TextInput, Platform } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, layout } from '../../tokens';
@@ -25,8 +25,11 @@ const PAD = (45 - LINE) / 2;  // 알약 안쪽 45에서 글 줄을 가운데에
 // iOS 입력창은 줄 높이(25.6)에서 남는 몫을 글자 위에 다 몰아 둔다(RN이 Text에는 기준선을 가운데로 보정하지만 TextInput에는 안 한다).
 // Pretendard 16 기본 줄 높이 19.1 → 글자가 (25.6 − 19.1) / 2 ≈ 3.25 아래로 쏠린다. 글 칸을 그만큼 위로 올려 맞춘다(안내 글도 같이).
 const IOS_SHIFT = Platform.OS === 'ios' ? (LINE - 19.1) / 2 : 0;
+// 쉬는 중 아래 여백(홈 인디케이터 몫) · 키보드 위 여백. iOS는 이 차이만큼 입력 줄(useKeyboardShift lift)이 덜 올라가 키보드 바로 위 10에 붙는다
+export const composerRestBottom = (insetBottom: number) => Math.max(28, insetBottom + 12);
+export const COMPOSER_KB_BOTTOM = 10;
 
-export function CommentComposer({ inputRef, replyTo, onCancelReply, editing, onCancelEdit, pending, onSubmit }: {
+export function CommentComposer({ inputRef, replyTo, onCancelReply, editing, onCancelEdit, pending, onSubmit, shift }: {
   inputRef: React.RefObject<TextInput | null>;
   replyTo: { nick: string } | null;
   onCancelReply: () => void;
@@ -35,9 +38,12 @@ export function CommentComposer({ inputRef, replyTo, onCancelReply, editing, onC
   pending: boolean;
   // 등록(또는 수정)에 성공하면 true — 그때만 입력을 비운다. clip: 녹음한 음성(새 댓글만)
   onSubmit: (text: string, clip?: Clip | null) => Promise<boolean>;
+  shift?: Animated.Value;  // iOS: 키보드와 같이 올라가는 거리(useKeyboardShift) — transform이라 네이티브에서 60fps로 움직인다
 }) {
   const insets = useSafeAreaInsets();
-  const kb = useKeyboardHeight() > 0;  // 키보드가 올라오면 아래 여백(홈 인디케이터 몫)을 줄인다
+  // Android: 키보드가 올라오면 아래 여백(홈 인디케이터 몫)을 줄인다. iOS는 여백을 그대로 두고 화면이 lift만큼 덜 올라간다 —
+  // 여기서 여백을 바꾸면 키보드보다 먼저 줄이 툭 떨어져 버벅였다(12-03)
+  const kb = useKeyboardHeight(Platform.OS !== 'ios') > 0;
   const [comment, setComment] = useState('');
   const [inputH, setInputH] = useState(LINE);  // 입력칸 글자 높이(한 줄 ~ 최대 112)
   const [focused, setFocused] = useState(false);
@@ -66,7 +72,7 @@ export function CommentComposer({ inputRef, replyTo, onCancelReply, editing, onC
 
   const bar = editing ? 'edit' : replyTo ? 'reply' : null;
   return (
-    <View onLayout={(e) => setH(e.nativeEvent.layout.height)} style={{ paddingTop: 10, paddingHorizontal: layout.gutter, paddingBottom: kb ? 10 : Math.max(28, insets.bottom + 12), backgroundColor: colors.bg }}>
+    <Animated.View onLayout={(e) => setH(e.nativeEvent.layout.height)} style={{ transform: [{ translateY: shift ?? 0 }], paddingTop: 10, paddingHorizontal: layout.gutter, paddingBottom: kb ? COMPOSER_KB_BOTTOM : composerRestBottom(insets.bottom), backgroundColor: colors.bg }}>
       <LinearGradient pointerEvents="none" colors={['rgba(255,255,255,0)', colors.bg]} style={{ position: 'absolute', left: 0, right: 0, top: -24, height: 24 }} />
       {bar && (
         <View style={{ height: 32, marginBottom: 10, paddingLeft: 12, borderRadius: 10, backgroundColor: colors.muted, flexDirection: 'row', alignItems: 'center' }}>
@@ -134,6 +140,6 @@ export function CommentComposer({ inputRef, replyTo, onCancelReply, editing, onC
         </Pressable>
       </View>
       <RecordSheet open={recOpen} onClose={() => setRecOpen(false)} onDone={(c) => { setClip(c); setRecOpen(false); }} />
-    </View>
+    </Animated.View>
   );
 }

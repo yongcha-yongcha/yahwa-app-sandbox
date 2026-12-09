@@ -4,7 +4,7 @@
 // 누르면 읽음 처리 후 그곳으로(이동 규칙은 예전 그대로). 서버 알림 + 기기 알림 + 프로필 교환 목록을 한 줄씩으로 합친다.
 import React from 'react';
 import { Animated, View, Text, Pressable, SectionList } from 'react-native';
-import { colors, layout, radius } from '../tokens';
+import { colors, layout, palette, radius } from '../tokens';
 import { Dot, Icon, T, TopBar, usePress, useTabBarClearance } from '../ui';
 import { usePreview, previewSelectors, previewActions, Notif } from '../lib/previewStore';
 import { useServerNotifs, useMarkServerNotifReadMutation, useMyProfileExchanges } from '../lib/hooks';
@@ -17,7 +17,7 @@ import { UNREAD_BG } from '../components/community/tone';
 import { isCommunityLocalKind, isCommunityServerKind } from '../components/community/notifKinds';
 import { useNow } from '../lib/useNow';
 
-// 종류 아이콘 3종(시안): 댓글 · 답글 · 좋아요 = 하늘 / 교환 = 장미 / 그 밖 = 회색 카드
+// 종류 아이콘 3종: 댓글 · 답글 · 좋아요 = 말풍선 / 교환 = 사람 / 그 밖 = 종(색은 모두 회색 — KindIcon)
 type IconKey = 'talk' | 'exchange' | 'etc';
 type Row = { key: string; icon: IconKey; title: string; preview: string; at: number | null; timeText?: string; unread: boolean; onPress: () => void };
 const ms = (iso?: string | null) => (iso ? new Date(iso).getTime() : NaN);
@@ -216,11 +216,14 @@ export function Notifications({
 }
 
 // 종류 아이콘 원 40
-function KindIcon({ k }: { k: IconKey }) {
-  const bg = k === 'talk' ? colors.selected : k === 'exchange' ? colors.loveSoft : colors.bgSoft;
+// 아이콘은 종류와 상관없이 회색(12-05 파트너 피드백 · 시안 partner-feedback-1205 ①E) — 색은 '안 읽음'(하늘 바탕 + 빨간 점)에만 쓴다.
+// 안 읽음: 흰 원 + 진회색 선 / 읽음: 회색 원 + 연회색 선 / 고정 줄(pin): 회색 원 + 진회색 선
+function KindIcon({ k, tone = 'pin' }: { k: IconKey; tone?: 'unread' | 'read' | 'pin' }) {
+  const bg = tone === 'unread' ? colors.surface : colors.bgSoft;
+  const c = tone === 'read' ? palette.neutral[400] : colors.textSecondary;
   return (
     <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
-      {k === 'talk' ? <CLine name="talk" size={20} color={colors.accentStrong} /> : k === 'exchange' ? <CLine name="person" size={20} color={colors.loveStrong} /> : <CIcon name="bell" size={20} color={colors.textSecondary} />}
+      {k === 'talk' ? <CLine name="talk" size={20} color={c} /> : k === 'exchange' ? <CLine name="person" size={20} color={c} /> : <CIcon name="bell" size={20} color={c} />}
     </View>
   );
 }
@@ -254,11 +257,11 @@ function NoticeRow({ r, now }: { r: Row; now: number }) {
       accessibilityLabel={`${r.unread ? '읽지 않은 소식, ' : ''}${r.title}`}
       style={({ pressed }) => ({ marginTop: 4, padding: 12, borderRadius: radius.card, flexDirection: 'row', alignItems: 'flex-start', gap: 12, backgroundColor: pressed ? colors.muted : r.unread ? UNREAD_BG : 'transparent' })}
     >
-      <KindIcon k={r.icon} />
+      <KindIcon k={r.icon} tone={r.unread ? 'unread' : 'read'} />
       <View style={{ flex: 1, minWidth: 0, paddingRight: 16 }}>
-        <Text numberOfLines={2} style={{ fontSize: 14, lineHeight: 20.3, fontWeight: '600', color: colors.text }}>{r.title}</Text>
-        {!!r.preview && <Text numberOfLines={1} style={{ marginTop: 2, fontSize: 12, lineHeight: 18, color: colors.mute }}>{r.preview}</Text>}
-        <Text style={{ marginTop: 2, fontSize: 11, lineHeight: 15.4, color: colors.mute }}>{r.at ? noticeAgo(r.at, now) : r.timeText}</Text>
+        <Text numberOfLines={2} style={{ fontSize: 14, lineHeight: 20.3, fontWeight: r.unread ? '600' : '500', color: r.unread ? colors.text : colors.sub }}>{r.title}</Text>
+        {!!r.preview && <Text numberOfLines={1} style={{ marginTop: 2, fontSize: 12, lineHeight: 18, color: r.unread ? colors.mute : palette.neutral[400] }}>{r.preview}</Text>}
+        <Text style={{ marginTop: 2, fontSize: 11, lineHeight: 15.4, color: r.unread ? colors.mute : palette.neutral[400] }}>{r.at ? noticeAgo(r.at, now) : r.timeText}</Text>
       </View>
       {r.unread && <Dot style={{ position: 'absolute', right: 14, top: 18 }} label="안 읽음" />}
     </Pressable>

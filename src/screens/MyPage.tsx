@@ -6,7 +6,7 @@ import { View, Text, ScrollView, Pressable, Animated, StyleSheet } from 'react-n
 import { Image } from 'expo-image';
 import Svg, { Circle } from 'react-native-svg';
 import { router } from 'expo-router';
-import { colors, ease, fontSerif, layout, radius } from '../tokens';
+import { colors, ease, layout, radius } from '../tokens';
 import { Card, Dot, Row, TabTitle, TextLink, usePress, useTabBarClearance, reduceMotion } from '../ui';
 import { TabTour } from '../components/tour/TabTour';
 import { tourRef } from '../components/tour/tourTargets';
@@ -20,6 +20,7 @@ import { useMissionsToday } from '../lib/missions';
 import { thumbUrl } from '../lib/img';
 import { COMPANY_INFO } from '../lib/company';
 import { fillRateOf } from '../lib/profileFill';
+import { useMyHashtags } from '../lib/hashtags';
 import { getCurrentUserId, previewSelectors, usePreview, type MyProfile } from '../lib/previewStore';
 import { HIDE_IOS_LEAF_TOPUP, HIDE_IOS_CURRENCY, SHOW_TIER } from '../lib/flags';
 import { TIERS, TIER_ICON, type TierInfo } from '../lib/tier';
@@ -83,12 +84,12 @@ function TierCard({ tier, spend }: { tier: TierInfo; spend: number }) {
   );
 }
 
-// 소개 채움 — 프로필 수정의 채움 카드와 같은 6칸(src/lib/profileFill.ts)
-function fillRate(p: MyProfile): number {
+// 소개 채움 — 프로필 수정의 채움 카드와 같은 6칸(해시태그 표 0200이 있으면 7칸, src/lib/profileFill.ts)
+function fillRate(p: MyProfile, tags: string[] | null | undefined): number {
   return fillRateOf({
     photos: p.photos?.length ?? (p.photo ? 1 : 0),
     details: { job: p.job, region: p.region, height: p.height, mbti: p.mbti, education: p.education, religion: p.religion, smoking: p.smoking },
-    drinking: p.drinking, ideal: p.introWant, extras: p.extraAnswers,
+    drinking: p.drinking, ideal: p.introWant, extras: p.extraAnswers, tags,
   });
 }
 
@@ -172,6 +173,7 @@ export function MyPage({ nav, onOpenMySocialings, onOpenFollowing, onOpenSettlem
   const editPress = usePress(0.98);
   const chargePress = usePress(0.97);
   const edit = () => nav.push('profileEdit');
+  const myTags = useMyHashtags().data;
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
@@ -180,9 +182,9 @@ export function MyPage({ nav, onOpenMySocialings, onOpenFollowing, onOpenSettlem
         <View style={{ paddingTop: 14, paddingHorizontal: layout.gutter }}>
           {/* 프로필 — 사진(링) + 이름 · 정보 · 상태 칩 */}
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: RING }}>
-            <Avatar photo={photo} rate={fillRate(profile)} dim={reviewing ? '검토 중' : undefined} onPress={() => nav.push('myPreview')} />
+            <Avatar photo={photo} rate={fillRate(profile, myTags)} dim={reviewing ? '검토 중' : undefined} onPress={() => nav.push('myPreview')} />
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Text numberOfLines={1} style={{ fontFamily: fontSerif, fontSize: 22, lineHeight: 28.6, color: colors.text }}>{profile.nickname || '닉네임을 정해주세요'}</Text>
+              <Text numberOfLines={1} style={{ fontWeight: '600', fontSize: 22, lineHeight: 28.6, color: colors.text }}>{profile.nickname || '닉네임을 정해주세요'}</Text>
               {!!meta && <Text numberOfLines={1} style={{ marginTop: 2, fontSize: 12, lineHeight: 18, color: colors.mute }}>{meta}</Text>}
               {!profile.profileCompleted ? <StateChip label="미완성" dot={colors.subtle} />
                 : reviewing ? <StateChip label="검토 중" dot={colors.subtle} />

@@ -5,10 +5,11 @@ import { seed as users } from './users';
 import { seed as letters } from './letters';
 import { seed as community } from './community';
 import { seed as my } from './my';
+import { seed as hashtags } from './hashtags';
 
 export function buildSeed(): Record<string, Row[]> {
   const out: Record<string, Row[]> = {};
-  for (const part of [users(), letters(), community(), my()]) {
+  for (const part of [users(), letters(), community(), my(), hashtags()]) {
     for (const [t, rows] of Object.entries(part)) (out[t] ??= []).push(...rows);
   }
   return out;

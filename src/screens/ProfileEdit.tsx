@@ -1,5 +1,6 @@
 // 야화 — 인연 프로필 등록 · 수정(리뉴얼 1120, spec-shell §4.8~4.14 · spec-rest §6.2)
-// 첫 등록(가입 직후 mandatory 또는 미완성 회원): 소개 1/4 사진 → 2/4 상세 정보 → 3/4 자기소개 → 4/4 미리보기
+// 첫 등록(가입 직후 mandatory 또는 미완성 회원): 소개 1/5 사진 → 2/5 상세 정보 → 3/5 자기소개 → 4/5 해시태그(건너뛸 수 있음) → 5/5 미리보기
+//   (해시태그 표 0200이 없으면 해시태그 단계를 빼고 4단계)
 //   → '살펴보고 있어요'(사진 검사 · 저장이 도는 동안 잠깐 — 승인 절차 없음) → 완료 → 인연 홈.
 // 수정(MY에서 열기): '프로필 수정' 한 장(사진 · 기본 정보 · 나의 이야기 + 고치기) → 각 부분을 같은 단계 부품으로 고친다.
 // 저장 경로는 기존 그대로: previewStore(로컬) + updateUserProfileServer(users 테이블), 완료 시 profile_completed.
@@ -27,6 +28,8 @@ import { DetailFields, missingRequired, type Details } from '../components/entry
 import { MAX_PICKS, StoryStep, storiesDone, storyOk, type Extra } from '../components/entry/StoryStep';
 import { Facts, MainPhoto, Stories, type BodyData } from '../components/entry/ProfileBody';
 import { fillSlots } from '../lib/profileFill';
+import { consumeOpenTags, useMyHashtags, useSaveMyHashtags } from '../lib/hashtags';
+import { HashtagPicker, HashtagSummary, ProfileHashtags } from '../components/profile/Hashtags';
 
 const LOGO_HEART = require('../../assets/renewal/logo-heart.png');
 const COUPLE = require('../../assets/renewal/completion-couple.png');
@@ -44,8 +47,9 @@ async function linkTaghirePoints() {
 }
 
 type Draft = Details & { photos: string[]; ideal: string; extras: Extra[] };
-type Step = 'photos' | 'details' | 'story' | 'preview';
-const STEPS: Step[] = ['photos', 'details', 'story', 'preview'];
+type Step = 'photos' | 'details' | 'story' | 'tags' | 'preview';   // tags: 나를 담은 해시태그(0200)
+const STEPS_ALL: Step[] = ['photos', 'details', 'story', 'tags', 'preview'];
+type EditView = 'main' | Step;
 
 // onSubmitted: 첫 등록 저장이 끝난 순간(완료 화면이 떠 있는 동안 부모가 이 화면을 치우지 않게 알린다)
 export function ProfileEdit({ onBack, mandatory, onDone, onExit, onSubmitted }: {
@@ -96,7 +100,27 @@ export function ProfileEdit({ onBack, mandatory, onDone, onExit, onSubmitted }: 
   const [askAgain] = useState(() => ({ nickname: !!nicknameError(profile.nickname ?? ''), region: !profile.region }));
 
   // view: 첫 등록은 단계, 수정은 main(프로필 수정 한 장) ↔ 고치는 부분 ↔ 미리보기
-  const [view, setView] = useState<'main' | Step>(first ? 'photos' : 'main');
+  // tagsOnly: 상대 프로필 · 인연 홈 · MY에서 '해시태그 고르기'로 바로 열었을 때 — 고르기만 보여 주고 '완료'에서 바로 저장 후 닫는다
+  const [tagsOnly] = useState(() => consumeOpenTags() && !first);  // 첫 등록이면 표시는 버린다
+  const [view, setView] = useState<EditView>(first ? 'photos' : tagsOnly ? 'tags' : 'main');
+  // 나를 담은 해시태그(0200) — 첫 등록의 4/5 단계 · 수정의 묶음. 서버 표가 없으면(null) 단계 · 묶음을 숨긴다.
+  // 고른 값은 '이 소개로 완성하기' · '저장하기' 때 프로필과 함께 저장
+  const tagsQ = useMyHashtags();
+  const tagsOn = Array.isArray(tagsQ.data);
+  const STEPS = tagsOn ? STEPS_ALL : STEPS_ALL.filter((x) => x !== 'tags');
+  const [tagsDraft, setTagsDraft] = useState<string[] | null>(null);
+  const tags = tagsDraft ?? tagsQ.data ?? [];
+  const saveTags = useSaveMyHashtags();
+  async function saveTagsOnly() {
+    if (!tagsDraft) { onBack?.(); return; }
+    try {
+      await saveTags.mutateAsync(tagsDraft);
+      previewActions.showToast(tagsDraft.length ? '해시태그를 저장했어요' : '해시태그를 비웠어요', 2000);
+      onBack?.();
+    } catch {
+      previewActions.showToast('저장하지 못했어요. 잠시 후 다시 시도해 주세요.', 2400);
+    }
+  }
   const [phase, setPhase] = useState<'edit' | 'submitting' | 'done'>('edit');
   const [err, setErr] = useState('');
   const [showMissing, setShowMissing] = useState(false);
@@ -113,7 +137,7 @@ export function ProfileEdit({ onBack, mandatory, onDone, onExit, onSubmitted }: 
   // 단계가 바뀔 때: 이전 내용 100ms로 사라짐 → 새 내용이 떠오름(§3-1 g). 머리 줄 · 막대는 그대로
   // 가입 화면과 같은 이유로 JS로 흐리고, 투명도는 새 단계가 그려진 뒤 되돌린다(SignUp go() 주석 참고 — 11-23 빈 화면)
   const fade = useRef(new Animated.Value(1)).current;
-  function go(next: 'main' | Step) {
+  function go(next: EditView) {
     setErr('');
     if (reduceMotion()) { setView(next); return; }
     Animated.timing(fade, { toValue: 0, duration: 100, easing: ease.out, useNativeDriver: false }).start(() => setView(next));
@@ -152,7 +176,7 @@ export function ProfileEdit({ onBack, mandatory, onDone, onExit, onSubmitted }: 
   const nickErr = nicknameError(d.nickname);
   const phoneErr = !phoneLocked && !phoneFormatted(d.phone);
   function validatePhotos(): boolean {
-    if (d.photos.length < MIN_PHOTOS) { go('photos'); setErr('대표 사진을 1장 올려 주세요.'); return false; }
+    if (d.photos.length < MIN_PHOTOS) { go('photos'); setErr(`사진을 ${MIN_PHOTOS}장 이상 올려 주세요.`); return false; }
     if (mainFace === 'no') { go('photos'); return false; }
     return true;
   }
@@ -170,8 +194,8 @@ export function ProfileEdit({ onBack, mandatory, onDone, onExit, onSubmitted }: 
   async function submit() {
     if (saving) return;
     if (!validatePhotos() || !validateDetails()) return;
-    // 첫 등록: 기본 소개 + 이야기 2장 필수 / 수정: 기본 소개만 필수(고른 질문은 쓴 것만 저장)
-    if (first ? !storiesDone(d.ideal, d.extras) : !storyOk(d.ideal)) { go('story'); return; }
+    // 첫 등록 · 수정 모두 기본 소개 + 고른 질문 1개 이상(운영 요청 11-30). 고른 질문은 쓴 것만 저장
+    if (!storiesDone(d.ideal, d.extras)) { go('story'); return; }
     setSaving(true);
     if (first) setPhase('submitting');
     const started = Date.now();
@@ -190,6 +214,7 @@ export function ProfileEdit({ onBack, mandatory, onDone, onExit, onSubmitted }: 
     try {
       await updateUserProfileServer(patch);
       previewActions.updateMyProfile(patch as any);
+      if (tagsOn && tagsDraft) await saveTags.mutateAsync(tagsDraft);
       if (!phoneLocked && phoneFormatted(d.phone)) linkTaghirePoints();
       queryClient.invalidateQueries({ queryKey: ['friend-profiles'] });
       queryClient.invalidateQueries({ queryKey: ['friend-profile'] });
@@ -224,6 +249,7 @@ export function ProfileEdit({ onBack, mandatory, onDone, onExit, onSubmitted }: 
       setExitOpen(true);
       return;
     }
+    if (tagsOnly) { onBack?.(); return; }
     if (view !== 'main') { go('main'); return; }
     if (touched.current) setExitOpen(true); else onBack?.();
   }
@@ -268,9 +294,9 @@ export function ProfileEdit({ onBack, mandatory, onDone, onExit, onSubmitted }: 
         </ScrollView>
         <DockArea>
           <Button
-            label={!d.photos.length ? '대표 사진을 1장 올려 주세요' : first ? `사진 ${d.photos.length}장으로 계속하기` : '완료'}
+            label={!d.photos.length ? `사진을 ${MIN_PHOTOS}장 이상 올려 주세요` : d.photos.length < MIN_PHOTOS ? `사진 ${MIN_PHOTOS - d.photos.length}장을 더 올려 주세요` : first ? `사진 ${d.photos.length}장으로 계속하기` : '완료'}
             size="dock"
-            disabled={!d.photos.length}
+            disabled={d.photos.length < MIN_PHOTOS}
             onPress={() => { if (mainFace === 'no') return; go(first ? 'details' : 'main'); }}
           />
         </DockArea>
@@ -302,7 +328,7 @@ export function ProfileEdit({ onBack, mandatory, onDone, onExit, onSubmitted }: 
         edit={!first}
         backRef={storyBack}
         onChange={(ideal, extras) => { touched.current = true; setD((p) => ({ ...p, ideal, extras })); }}
-        onNext={() => go(first ? 'preview' : 'main')}
+        onNext={() => go(first ? (tagsOn ? 'tags' : 'preview') : 'main')}
       />
     );
   } else if (view === 'preview' && first) {
@@ -314,6 +340,7 @@ export function ProfileEdit({ onBack, mandatory, onDone, onExit, onSubmitted }: 
           <Rise index={2} cap={3} trigger="preview" style={{ marginTop: 30 }}><MainPhoto src={d.photos[0]} /></Rise>
           <Rise index={3} cap={3} trigger="preview" style={{ marginTop: 28 }}>
             <Facts p={body} />
+            {tagsOn && tags.length > 0 && <ProfileHashtags tags={tags} />}
             <Stories p={body} />
             {errLine}
           </Rise>
@@ -330,28 +357,39 @@ export function ProfileEdit({ onBack, mandatory, onDone, onExit, onSubmitted }: 
       politics: d.politicsPublic ? d.politics : null, ideal: d.ideal, extras: d.extras.filter((x) => storyOk(x.a)), photos: d.photos,
       basicVerified: verification.basicVerified,
       credentials: verification.credentials,
+      tags: tagsOn ? tags : null,
     };
     content = (
       <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: layout.gutter, paddingTop: 16, paddingBottom: 40 }}>
         <MatchProfile width={contentW} like={null} p={previewData} />
       </ScrollView>
     );
+  } else if (view === 'tags') {
+    content = (
+      <HashtagPicker
+        value={tags}
+        female={profile.gender === 'F'}
+        onChange={(v) => { touched.current = true; setTagsDraft(v); }}
+        doneLabel={first ? (tags.length ? `태그 ${tags.length}개로 미리보기` : '건너뛰고 미리보기') : undefined}
+        onDone={tagsOnly ? saveTagsOnly : () => go(first ? 'preview' : 'main')}
+      />
+    );
   } else {
-    content = <EditMain d={d} body={body} err={err} saving={saving} suspended={!!profile.affinitySuspended} onGo={go} onSave={submit} />;
+    content = <EditMain d={d} body={body} err={err} saving={saving} suspended={!!profile.affinitySuspended} tags={tagsOn ? tags : null} onGo={go} onSave={submit} />;
   }
 
-  const title = first ? undefined : view === 'main' ? '프로필 수정' : view === 'photos' ? '사진' : view === 'details' ? '기본 정보' : view === 'story' ? '나의 이야기' : '내 프로필';
+  const title = first ? undefined : view === 'main' ? '프로필 수정' : view === 'photos' ? '사진' : view === 'details' ? '기본 정보' : view === 'story' ? '나의 이야기' : view === 'tags' ? '해시태그' : '내 프로필';
   const exitFirst = first && !!mandatory && !!onExit;
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <TopBar
         title={title}
         onBack={onTopBack}
-        right={first ? <Text style={{ minWidth: 44, textAlign: 'right', fontSize: 11, lineHeight: 16.5, color: colors.mute, fontVariant: ['tabular-nums'] }}>{stepIdx + 1} / 4</Text> : undefined}
+        right={first ? <Text style={{ minWidth: 44, textAlign: 'right', fontSize: 11, lineHeight: 16.5, color: colors.mute, fontVariant: ['tabular-nums'] }}>{stepIdx + 1} / {STEPS.length}</Text> : undefined}
         rightText={first ? undefined : view === 'main' ? '미리보기' : view === 'preview' ? '수정' : undefined}
         onRightPress={() => go(view === 'preview' ? 'main' : 'preview')}
       />
-      {first && <ProgressBar rounded value={(stepIdx + 1) / 4} chapter="intro" />}
+      {first && <ProgressBar rounded value={(stepIdx + 1) / STEPS.length} chapter="intro" />}
       <Animated.View style={{ flex: 1, opacity: fade }}>{content}</Animated.View>
 
       {/* 나가기 확인 */}
@@ -389,11 +427,11 @@ function SectionHead({ label, top = 24, onEdit }: { label: string; top?: number;
   );
 }
 
-function EditMain({ d, body, err, saving, suspended, onGo, onSave }: {
-  d: Draft; body: BodyData; err: string; saving: boolean; suspended: boolean; onGo: (v: 'main' | Step) => void; onSave: () => void;
+function EditMain({ d, body, err, saving, suspended, tags, onGo, onSave }: {
+  d: Draft; body: BodyData; err: string; saving: boolean; suspended: boolean; tags: string[] | null; onGo: (v: EditView) => void; onSave: () => void;
 }) {
   // 소개 채움 6칸(MY 링과 같은 기준, src/lib/profileFill.ts) — 채우지 않은 첫 칸을 안내하고 '추가'로 그 부분을 연다
-  const slots: [boolean, string, Step][] = fillSlots({ photos: d.photos.length, details: d, drinking: d.drinking, ideal: d.ideal, extras: d.extras })
+  const slots: [boolean, string, Step][] = fillSlots({ photos: d.photos.length, details: d, drinking: d.drinking, ideal: d.ideal, extras: d.extras, tags })
     .map((x) => [x.done, x.hint, x.step]);
   const done = slots.filter((s) => s[0]).length;
   const next = slots.find((s) => !s[0]);
@@ -438,7 +476,14 @@ function EditMain({ d, body, err, saving, suspended, onGo, onSave }: {
         <SectionHead label="기본 정보" onEdit={() => onGo('details')} />
         <Facts p={body} />
 
-        <SectionHead label="나의 이야기" onEdit={() => onGo('story')} />
+        {tags && (
+          <>
+            <SectionHead label="나를 담은 해시태그" top={40} onEdit={() => onGo('tags')} />
+            <HashtagSummary tags={tags} />
+          </>
+        )}
+
+        <SectionHead label="나의 이야기" top={60} onEdit={() => onGo('story')} />
         {body.stories.length ? <Stories p={body} first={0} /> : <Text style={{ fontSize: 13, lineHeight: 19.5, color: colors.sub }}>아직 담은 이야기가 없어요.</Text>}
         {!!err && <Text accessibilityRole="alert" style={[typo.error, { marginTop: 16 }]}>{err}</Text>}
       </ScrollView>
@@ -455,7 +500,7 @@ export function Submitting() {
     <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center', paddingVertical: 32, paddingHorizontal: layout.gutter }}>
       <RNImage source={LOGO_HEART} accessibilityLabel="야화" resizeMode="contain" style={{ width: 145, height: 70.3, marginBottom: 60 }} />
       <BreathingDots />
-      <T style={{ marginTop: 24, fontFamily: typo.display2.fontFamily, fontSize: 26, lineHeight: 41.6, letterSpacing: -1, color: colors.text }} center accessibilityRole="header">당신의 첫 소개를{'\n'}살펴보고 있어요.</T>
+      <T style={{ marginTop: 24, fontWeight: '600', fontSize: 26, lineHeight: 41.6, letterSpacing: -1, color: colors.text }} center accessibilityRole="header">당신의 첫 소개를{'\n'}살펴보고 있어요.</T>
       <T center style={{ marginTop: 14, fontSize: 14, lineHeight: 25.2, color: colors.sub }}>새로운 인연을 만나기 전, 잠시만 기다려주세요.</T>
     </View>
   );
@@ -485,7 +530,7 @@ export function Complete({ name, onStart, onReview }: { name: string; onStart: (
             {dash < 42 && <Path d="M20 34 L30 44 L49 24" fill="none" stroke={colors.accent} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" strokeDasharray="42" strokeDashoffset={dash} />}
           </Svg>
         </Animated.View>
-        <T center accessibilityRole="header" style={{ marginTop: 15, fontFamily: typo.display2.fontFamily, fontSize: 26, lineHeight: 39, letterSpacing: -1, color: colors.textSecondary }}>첫 장면을 위한{'\n'}준비가 되었어요.</T>
+        <T center accessibilityRole="header" style={{ marginTop: 15, fontWeight: '600', fontSize: 26, lineHeight: 39, letterSpacing: -1, color: colors.textSecondary }}>첫 장면을 위한{'\n'}준비가 되었어요.</T>
         <T v="intro" center style={{ marginTop: 15 }}>{name ? `${name}님, ` : ''}당신의 속도로 한 걸음씩 시작해요.</T>
       </ScrollView>
       <DockArea>

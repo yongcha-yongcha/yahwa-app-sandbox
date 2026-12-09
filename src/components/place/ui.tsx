@@ -1,7 +1,7 @@
 // 야화 — 쿠폰함 묶음 공용 부품(리뉴얼 1120 · spec-rest §4): 작은 버튼 · 분류 칩 · 정보 표 · 회색 안내 상자 · 점선 · 티켓
 import React from 'react';
 import { Animated, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
-import { colors, fontSerif, radius } from '../../tokens';
+import { colors, radius } from '../../tokens';
 import { usePress } from '../../ui';
 
 // 작은 글(.fx-coupon small · 분류 줄) — 13/22.75 글자-안내
@@ -109,4 +109,4 @@ export function TicketRow({ label, children }: { label: string; children: React.
 }
 
 // 티켓 혜택 글(명조 21/32)
-export const ticketTitle = { fontFamily: fontSerif, fontSize: 21, lineHeight: 32, color: colors.inverseStrong } as const;
+export const ticketTitle = { fontWeight: '600', fontSize: 21, lineHeight: 32, color: colors.inverseStrong } as const;

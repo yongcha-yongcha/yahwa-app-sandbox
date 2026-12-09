@@ -8,16 +8,16 @@ import { fetchMe } from '../lib/api';
 import { isCommunityGuideAckedLocal } from '../lib/communityApi';
 import { TabTour } from '../components/tour/TabTour';
 import { tourRef } from '../components/tour/tourTargets';
-import { useOnScreenInactive } from '../components/KeepAlive';
+import { useOnScreenActiveChange } from '../components/KeepAlive';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, View, Text, Pressable, Platform, RefreshControl } from 'react-native';
 import { SwipeTabs } from '../components/SwipeTabs';
 import { thumbUrl } from '../lib/img';
 import { FitImage } from '../components/community/FitImage';
-import { colors, fontSerif, layout, palette, type as typo } from '../tokens';
+import { colors, layout, palette, type as typo } from '../tokens';
 import { BreathingDots, Dot, NATIVE, T, Tag, TopTabs, reduceMotion, usePress, useTabBarClearance, useToastAnchor } from '../ui';
 import { CommunityAvatar } from '../components/CommunityAvatar';
-import { useLoungePosts, useMyLikedLoungePosts, useToggleLoungeLikeMutation, useServerNotifs, useDeleteLoungePostMutation } from '../lib/hooks';
+import { LOUNGE_FEED_BATCH, loungeFeedHasMore, useLoungePosts, useMyLikedLoungePosts, useToggleLoungeLikeMutation, useServerNotifs, useDeleteLoungePostMutation } from '../lib/hooks';
 import type { LoungePost } from '../data/mock';
 import { LoungeWrite } from './LoungeWrite';
 import { previewActions, previewSelectors, usePreview, requireAuth, getCurrentUserId } from '../lib/previewStore';
@@ -32,6 +32,11 @@ import { LikeButton, TalkCount } from '../components/community/Reactions';
 import { CommunityMoreSheet, type CommunityMoreTarget } from '../components/CommunityMoreSheet';
 import { siteAgo } from '../components/community/time';
 import { PHOTO_CHIP } from '../components/community/tone';
+import { TopicAnswerChip } from '../components/community/dopamine';
+import { DopamineCard } from '../components/community/DopamineCard';
+import { useWeeklyTopic } from '../lib/weeklyTopic';
+import { TopicPosts } from './TopicPosts';
+import { useQueryClient } from '@tanstack/react-query';
 
 // 탭: 전체(최신순) · 공감순(서버 선정 인기글 0100) · 내 글(내가 쓴 글)
 type LoungeFilter = 'all' | 'popular' | 'mine';
@@ -78,11 +83,25 @@ export function Lounge({
   onOpenNotif?: () => void;
 }) {
   const [writeOpen, setWriteOpen] = useState(false);
+  // 이번 주 도파민(0198) — '전체' 탭 맨 위 카드. 서버 기능이 없거나 시작 전이면 null → 숨김
+  const topicQ = useWeeklyTopic();
+  const topic = topicQ.data ?? null;
+  const [writeTopic, setWriteTopic] = useState(false);   // 카드의 [이 주제로 글쓰기]로 열었는지
+  const [topicOpen, setTopicOpen] = useState(false);     // 이 주제로 쓴 글
+  const qc = useQueryClient();
   const [pulling, setPulling] = useState(false);
   const [filter, setFilter] = useState<LoungeFilter>(consumeReturnTab);
   useEffect(() => { applyReturnTab = setFilter; return () => { applyReturnTab = null; }; }, []);
-  // 화면이 가려지면(다른 탭·글 열기) 떠 있던 창을 닫는다 — 예전엔 화면이 없어지며 같이 닫혔다
-  useOnScreenInactive(() => { setWriteOpen(false); setGuideOpen(false); setMore(null); });
+  // 화면이 가려지면(다른 탭·글 열기) 떠 있던 창을 닫는다 — 예전엔 화면이 없어지며 같이 닫혔다.
+  // 단, '이 주제로 쓴 글'에서 글을 열었으면 그 목록은 닫지 않고 잠깐 가렸다가 글에서 돌아오면 다시 보인다
+  const topicKeep = useRef(false);
+  const [topicAway, setTopicAway] = useState(false);
+  useOnScreenActiveChange((active) => {
+    if (active) { setTopicAway(false); return; }
+    setWriteOpen(false); setGuideOpen(false); setMore(null);
+    if (topicKeep.current) setTopicAway(true); else setTopicOpen(false);
+    topicKeep.current = false;
+  });
   // 커뮤니티 이용수칙(1020) — 머리의 책 아이콘을 눌러야만 연다(대표 1021: 자동으로 띄우지 않음). 확인 기록은 서버(0175)
   const [guideOpen, setGuideOpen] = useState(false);
   // 탭 첫 방문 안내(새 가입자 한 번, 25) — 이용수칙을 확인한 뒤에만 '글쓰기'를 가리킨다
@@ -91,14 +110,23 @@ export function Lounge({
   const [ackLocal, setAckLocal] = useState(false);
   useEffect(() => { if (uid) void isCommunityGuideAckedLocal(uid).then(setAckLocal); }, [uid, guideOpen]);
   const guideAcked = ackLocal || !!(meQ.data as { community_guide_ack_at?: string | null } | null | undefined)?.community_guide_ack_at;
-  const feedQ = useLoungePosts(filter === 'popular' ? 'popular' : undefined);
+  // 전체 탭은 받아 둔 글을 다 보면 서버에서 40개씩 더 받는다(최근 2주까지 — hooks LOUNGE_FEED_DAYS)
+  const [feedCap, setFeedCap] = useState(LOUNGE_FEED_BATCH);
+  const feedQ = useLoungePosts(filter === 'popular' ? 'popular' : undefined, filter === 'all' ? feedCap : LOUNGE_FEED_BATCH);
   const mineQ = useMyLoungePosts(uid, filter === 'mine');
   const postsQ = filter === 'mine' ? mineQ : feedQ;
   const all = postsQ.data ?? [];
   // 더보기 — 서버는 최근 글 묶음을 한 번에 준다. 화면에서 10개씩 끊어 보여 준다(탭마다 따로)
   const [shown, setShown] = useState<Record<LoungeFilter, number>>({ all: PAGE, popular: PAGE, mine: PAGE });
   const list = useMemo(() => all.slice(0, shown[filter]), [all, shown, filter]);
-  const hasMore = all.length > list.length;
+  const serverMore = filter === 'all' && !!feedQ.data && loungeFeedHasMore(feedCap);
+  const loadingMore = filter === 'all' && feedQ.isPlaceholderData;
+  const hasMore = all.length > list.length || serverMore || loadingMore;
+  const showMore = () => {
+    const next = shown[filter] + PAGE;
+    setShown((s) => ({ ...s, [filter]: next }));
+    if (filter === 'all' && serverMore && next > all.length) setFeedCap((c) => c + LOUNGE_FEED_BATCH);
+  };
   // 알림 점 — 로컬 + 서버 안 읽은 알림. 커뮤니티 알림만 센다(대표 1022 — 인연 알림은 호감 탭에서)
   const unreadLocal = usePreview(previewSelectors.notifications).filter((n) => !n.read && isCommunityLocalKind(n.kind)).length;
   const serverNotifsQ = useServerNotifs({ live: false });  // 점만 — 실시간 구독은 알림 화면에서
@@ -206,20 +234,31 @@ export function Lounge({
             )}
             ListFooterComponent={list.length === 0 ? null : hasMore ? (
               // 더보기 — 가운데 글자 버튼(14 500 글자-보조 · 높이 44 · 위 8)
-              <Pressable onPress={() => setShown((s) => ({ ...s, [filter]: s[filter] + PAGE }))} accessibilityRole="button" style={{ marginTop: 8, height: 44, alignItems: 'center', justifyContent: 'center' }}>
-                <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '500', color: colors.textSecondary }}>더보기</Text>
+              <Pressable onPress={showMore} disabled={loadingMore} accessibilityRole="button" accessibilityState={{ busy: loadingMore }} style={{ marginTop: 8, height: 44, alignItems: 'center', justifyContent: 'center', opacity: loadingMore ? 0.5 : 1 }}>
+                <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '500', color: colors.textSecondary }}>{loadingMore ? '불러오는 중' : '더보기'}</Text>
               </Pressable>
             ) : (
-              <Text style={{ marginTop: 12, marginBottom: 20, paddingVertical: 22, textAlign: 'center', fontFamily: fontSerif, fontSize: 14, lineHeight: 20, color: colors.subtle }}>a little closer, naturally.</Text>
+              <Text style={{ marginTop: 12, marginBottom: 20, paddingVertical: 22, textAlign: 'center', fontWeight: '500', fontSize: 14, lineHeight: 20, color: colors.subtle }}>a little closer, naturally.</Text>
             )}
             renderItem={({ item: p, index }) => <LoungeCard p={p} first={index === 0} now={now} mine={!!p.authorId && p.authorId === uid} liked={likedIds.includes(p.id)} onOpen={openPost} onLike={toggleLike} onMore={openMore} />}
-            ListHeaderComponent={<PullNote refreshing={pulling} />}
+            ListHeaderComponent={(
+              <>
+                <PullNote refreshing={pulling} />
+                {filter === 'all' && topic && (
+                  <DopamineCard
+                    t={topic}
+                    onOpenTopic={() => setTopicOpen(true)}
+                    onWrite={() => { setWriteTopic(true); setWriteOpen(true); }}
+                  />
+                )}
+              </>
+            )}
             // 손으로 당겨서 새로고침할 때만 — 예전엔 화면으로 돌아와 뒤에서 다시 받을 때마다 돌림 표시가 뜨며 목록이 밀렸다(1110).
             // 기본 돌림표는 숨기고 그 자리에 PullNote(숨쉬는 점 + 명조 문구, 11-22 C2)를 보인다
             refreshControl={(
               <RefreshControl
                 refreshing={pulling}
-                onRefresh={() => { setPulling(true); void postsQ.refetch().finally(() => setPulling(false)); }}
+                onRefresh={() => { setPulling(true); void Promise.all([postsQ.refetch(), topicQ.refetch()]).finally(() => setPulling(false)); }}
                 tintColor="transparent"
                 colors={['transparent']}
                 progressBackgroundColor="transparent"
@@ -242,18 +281,36 @@ export function Lounge({
         </Animated.View>
         {/* 작은 머리(.cm-mini) — 탭 줄이 멈춘 뒤 그 위 52: 명조 20 + 책 · 종(오른쪽 여백 10). 흐림 없이 불투명 흰색 */}
         <Animated.View pointerEvents={miniOn ? 'auto' : 'none'} style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 52, paddingTop: 8, paddingLeft: layout.gutter, paddingRight: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.bg, opacity: mini }}>
-          <Text style={{ fontFamily: fontSerif, fontSize: 20, lineHeight: 26, color: colors.text }}>익명 이야기</Text>
+          <Text style={{ fontWeight: '600', fontSize: 20, lineHeight: 26, color: colors.text }}>익명 이야기</Text>
           {tools}
         </Animated.View>
       </View>
 
       {/* 글쓰기(.po-compose) — 주 버튼 알약 "＋ 글쓰기"(높이 44 · 모서리 24 · 좌우 18 · 14 600 흰색) · 오른쪽 20 · 하단 메뉴보다 24 위 */}
-      <ComposeFab bottom={fabBottom} onPress={() => setWriteOpen(true)} />
+      <ComposeFab bottom={fabBottom} onPress={() => { setWriteTopic(false); setWriteOpen(true); }} />
 
       <CommunityMoreSheet target={more} onClose={() => setMore(null)} onDelete={deletePost} />
       <CommunityGuide open={guideOpen} onClose={() => setGuideOpen(false)} />
-      <LoungeWrite open={writeOpen} onClose={() => setWriteOpen(false)} onPosted={() => setFilter('all')} />
-      <TabTour tab="community" active={guideAcked && !guideOpen && !writeOpen} />
+      <LoungeWrite
+        open={writeOpen}
+        onClose={() => setWriteOpen(false)}
+        topic={writeTopic && topic?.choice ? { week: topic.week, text: topic.text, choice: topic.choice, answer: topic[topic.choice] } : null}
+        onPosted={() => { setFilter('all'); void qc.invalidateQueries({ queryKey: ['weekly-topic'] }); }}
+      />
+      {topic && (
+        <TopicPosts
+          open={topicOpen}
+          hidden={topicAway}
+          onClose={() => setTopicOpen(false)}
+          topic={topic}
+          now={now}
+          uid={uid}
+          likedIds={likedIds}
+          onOpenPost={(id) => { topicKeep.current = true; openPost(id); }}
+          onLike={toggleLike}
+        />
+      )}
+      <TabTour tab="community" active={guideAcked && !guideOpen && !writeOpen && !topicOpen} />
     </View>
   );
 }
@@ -294,7 +351,7 @@ function PullNote({ refreshing }: { refreshing: boolean }) {
       {refreshing ? <BreathingDots color={PULL_DOT} /> : (
         <View style={{ flexDirection: 'row', gap: 8 }}>{[0, 1, 2].map((i) => <View key={i} style={{ width: 7, height: 7, borderRadius: 3.5, backgroundColor: PULL_DOT }} />)}</View>
       )}
-      <Text style={{ marginTop: 8, fontFamily: fontSerif, fontSize: 15, lineHeight: 22, color: colors.subtle }}>오늘 올라온 이야기를 모으는 중</Text>
+      <Text style={{ marginTop: 8, fontWeight: '500', fontSize: 15, lineHeight: 22, color: colors.subtle }}>오늘 올라온 이야기를 모으는 중</Text>
     </>
   );
   if (Platform.OS === 'android') {
@@ -307,7 +364,7 @@ function PullNote({ refreshing }: { refreshing: boolean }) {
   );
 }
 
-const LoungeCard = React.memo(function LoungeCard({ p, first, now, mine, liked, onOpen, onLike, onMore }: {
+export const LoungeCard = React.memo(function LoungeCard({ p, first, now, mine, liked, onOpen, onLike, onMore }: {
   p: LoungePost; first: boolean; now: number; mine: boolean; liked: boolean;
   onOpen: (id: string) => void; onLike: (id: string) => void; onMore: (p: LoungePost) => void;
 }) {
@@ -332,6 +389,8 @@ const LoungeCard = React.memo(function LoungeCard({ p, first, now, mine, liked, 
         </Pressable>
       </View>
 
+      {/* 이번 주 도파민 주제 글 — 고른 답 칩(그 편 캐릭터 + 답) */}
+      {!!p.topicChoice && !!p.topicAnswer && <TopicAnswerChip side={p.topicChoice} answer={p.topicAnswer} style={{ marginTop: 10 }} />}
       {!!body && <Text numberOfLines={long ? 3 : undefined} style={[typo.body1Reading, { marginTop: 10 }]}>{body}</Text>}
 
       {imgs.length > 0 && (

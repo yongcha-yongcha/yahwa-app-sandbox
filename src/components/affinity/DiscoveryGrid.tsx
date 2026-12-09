@@ -18,9 +18,11 @@ import { ProfilePhoto } from './ProfilePhoto';
 import { CertBadge, EnvelopePill, RIcons, TwoHearts } from './icons';
 import { FactIcon } from '../entry/art';
 import { BalanceCard } from './balance/BalanceCard';
-import type { BalanceSide } from './balance/content';
+import { BalanceTip } from './balance/BalanceTip';
+import { useBalanceFocusReq } from './balance/state';
+import { markBalanceTipSeen, markHashtagTipDone, openTagPicker, useHomeTips } from '../../lib/hashtags';
+import type { BalanceQuestion, BalanceSide } from './balance/content';
 import { ScaleMark } from './balance/ScaleMark';
-import { useBalanceFocusReq, type BalanceLook } from './balance/state';
 
 const isWeb = Platform.OS === 'web';
 const RADIUS = 22;
@@ -46,6 +48,8 @@ export function useDeckUnseen(): boolean {
 
 // 가운데 카드 자리 기억 — 프로필에 다녀오거나 화면이 다시 그려져도 보던 카드에서 이어진다(배치가 바뀌면 처음부터)
 const indexMemo: { key: string; index: number } = { key: '', index: 0 };
+// 오늘의 밸런스 말풍선을 닫았는지 — 이번 배치(정오~정오) · 이번 실행 동안만. 앱을 다시 켜거나 다음 날이면 다시 뜬다
+const tipMemo: { key: string; off: boolean } = { key: '', off: false };
 
 // 관계 알약(호감 칸 · 편지 칸)
 export type Relation = {
@@ -55,10 +59,12 @@ export type Relation = {
 };
 export type DiscoveryPerson = {
   id: string; name: string; age?: number | null; photo?: string | null;
+  slot?: number | null;                  // 오늘 배치 자리(0~7) — 추가 소개 · 보너스는 null
   opened: boolean;                       // 홈에서 연 카드(선명한 사진)
   hour: number | null;                   // 공개 시각(12·15·18·21) — 없으면 추가 소개 · 보너스로 받은 사람
   extra?: 'paid' | 'bonus' | 'balance' | null;
   balanceChip?: string | null;           // 오늘의 밸런스에 참여한 사람 — 고른 답 칩('부먹파')
+  balanceSide?: BalanceSide;             // 그 칩이 오늘 질문의 어느 쪽인지(저울 기울기)
   balanceSame?: boolean;                 // 내 답과 같음 — '같이 부먹파'
   region?: string | null;
   scene?: string | null;                 // "이 사람의 한 장면" — 소개 한 토막
@@ -66,23 +72,26 @@ export type DiscoveryPerson = {
   relation: Relation;
 };
 export type PendingCard = { hour: number; hoursLeft: number; photo?: string | null };
-type Item =
-  | { kind: 'person'; key: string; p: DiscoveryPerson }
-  | { kind: 'pending'; key: string; c: PendingCard }
-  | { kind: 'balance'; key: string }
-  | { kind: 'more'; key: string };
+// 더 볼 수 없게 된 자리(탈퇴 · 쉬어 가기 등, 0190) — '다시 소개받기'로 그 자리만 새 사람으로 바꾼다
+export type GoneCard = { slot: number; hour: number };
 
-// 오늘의 밸런스 카드(1번 인연 다음 칸) — 표지 → [열어보기] 뒤집기 → 카드를 눌러 고르기
+// 오늘의 밸런스 카드(1번 인연 앞 칸) — 표지 → [열어보기] 뒤집기 → 카드를 눌러 고르기
 export type BalanceProps = {
-  look: BalanceLook;
+  q: BalanceQuestion;          // 오늘의 질문
   opened: boolean;
   pick: BalanceSide | '';
   date: string;
   busy: boolean;
-  introId: string | null;      // 고른 답으로 소개받은 사람(없으면 null)
+  introId: string | null;      // 고른 답으로 소개받은 사람(아직 없으면 null — 서버가 나중에 채운다)
   onOpen: () => void;
   onPick: (side: BalanceSide) => void;
 };
+type Item =
+  | { kind: 'person'; key: string; p: DiscoveryPerson }
+  | { kind: 'gone'; key: string; g: GoneCard }
+  | { kind: 'balance'; key: string }
+  | { kind: 'pending'; key: string; c: PendingCard }
+  | { kind: 'more'; key: string };
 
 export type MoreCardProps = {
   count: number;            // 한 번에 더 소개받는 수(지금 2, 리프 정책 v2)
@@ -93,14 +102,19 @@ export type MoreCardProps = {
 
 const COUNT_WORD = ['', '한', '두', '세', '네', '다섯'];
 
-export function DiscoveryDeck({ people, pending, batchKey, width, cardHeight, more, balance, onReveal, onProfile, onLetter, onPending }: {
+export function DiscoveryDeck({ people, pending, gone = [], onReplaceGone, replacing = null, batchKey, width, cardHeight, more, balance, balanceTip = false, hashtagTip = false, onReveal, onProfile, onLetter, onPending }: {
   people: DiscoveryPerson[];
   pending: PendingCard[];           // 아직 안 열린 시간대 카드(두 장씩)
+  gone?: GoneCard[];                // 공개 시간이 지났는데 더 볼 수 없게 된 자리
+  onReplaceGone?: (slot: number) => void;
+  replacing?: number | null;        // 다시 소개받는 중인 자리
   batchKey: string;
   width: number;                    // 화면 폭
   cardHeight: number;
   more: MoreCardProps;
-  balance?: BalanceProps;           // 없으면(비회원 등) 밸런스 카드를 넣지 않는다
+  balance?: BalanceProps;           // 없으면(비회원 · 시작 전 · 서버 기능 전) 밸런스 카드를 넣지 않는다
+  balanceTip?: boolean;             // 밸런스 알림 말풍선을 띄워도 됨(한 번도 답하지 않은 사람) — 부모가 정한다
+  hashtagTip?: boolean;             // 해시태그 안내를 띄워도 됨(표 0200 있음 · 태그 0개 · 안내를 닫은 적 없음) — 부모가 정한다
   onReveal: (id: string) => boolean;   // '인연 열어보기' — 열 수 있으면 true(기록은 부모가 남긴다)
   onProfile: (id: string) => void;
   onLetter: (letterId: string) => void;
@@ -110,22 +124,27 @@ export function DiscoveryDeck({ people, pending, batchKey, width, cardHeight, mo
   const step = cardW + GAP;
   // 순서: 공개된 슬롯 → 아직 안 열린 시간대 → 추가 소개 · 보너스로 받은 사람(시안: 8장 뒤, 마지막 카드 앞) → 더 소개받기
   // 오늘의 밸런스는 맨 앞 칸(1번 인연보다 앞) — 첫 화면은 1번 칸에서 시작하고, 왼쪽으로 넘겨야 밸런스가 나온다.
-  // 고르면 같은 쪽을 고른 사람이 1번 칸(밸런스 바로 다음)에 생기고, '같은 쪽 사람을 찾았어요'를 잠깐 보여 준 뒤 그 카드로 넘어간다.
+  // 고르면 같은 쪽을 고른 사람이 1번 칸(밸런스 바로 다음)에 생기고, 얼굴이 출렁이다 한 명을 집은 뒤 그 카드로 넘어간다.
   // 밸런스 카드는 참여한 뒤에도 결과 면 그대로 남는다(아래 줄에 '내일 또 만나요').
   const hasBalance = !!balance;
   const introP = balance?.introId ? people.find((p) => p.id === balance.introId && p.extra === 'balance') : undefined;
   const ordered = useMemo<Item[]>(() => {
     const person = (p: DiscoveryPerson): Item => ({ kind: 'person', key: `p:${p.id}`, p });
+    // 공개된 자리는 자리 번호 순 — 사람과 빈자리가 제자리에 섞인다
+    const slotted: { slot: number; item: Item }[] = [
+      ...people.filter((p) => p.hour != null).map((p, i) => ({ slot: p.slot ?? i, item: person(p) })),
+      ...gone.map((g): { slot: number; item: Item } => ({ slot: g.slot, item: { kind: 'gone', key: `g:${g.slot}`, g } })),
+    ].sort((a, b) => a.slot - b.slot);
     const list: Item[] = [
-      ...people.filter((p) => p.hour != null).map(person),
+      ...slotted.map((x) => x.item),
       ...pending.map((c, i): Item => ({ kind: 'pending', key: `t:${c.hour}:${i}`, c })),
       ...people.filter((p) => p.hour == null && p.extra !== 'balance').map(person),
       { kind: 'more', key: 'more' },
     ];
     if (hasBalance) list.unshift({ kind: 'balance', key: 'balance' }, ...(introP ? [person(introP)] : []));
     return list;
-  }, [people, pending, hasBalance, introP]);
-  // 처음 보여 줄 칸 — 1번 인연(밸런스 칸들 다음)
+  }, [people, pending, gone, hasBalance, introP]);
+  // 처음 보여 줄 칸 — 1번 인연(밸런스 칸 다음)
   const startIndex = hasBalance ? 1 : 0;
   const balanceIndex = ordered.findIndex((it) => it.kind === 'balance');
 
@@ -139,22 +158,51 @@ export function DiscoveryDeck({ people, pending, batchKey, width, cardHeight, mo
 
   const listRef = useRef<FlatList<Item>>(null);
   const goTo = (i: number) => { listRef.current?.scrollToOffset({ offset: i * step, animated: !reduceMotion() }); setIndex(i); };
+  // 시연판 전용 — 시연도구 '밸런스 카드로 가기'
+  const balanceFocus = useBalanceFocusReq();
+  useEffect(() => { if (balanceFocus && hasBalance) goTo(0); }, [balanceFocus]);  // eslint-disable-line react-hooks/exhaustive-deps
   const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
     const i = Math.max(0, Math.min(ordered.length - 1, Math.round(e.nativeEvent.contentOffset.x / step)));
-    if (i !== indexMemo.index) setIndex(i);
+    if (i !== indexMemo.index) { userMoved.current = true; setIndex(i); }
   };
+
+  // 오늘의 밸런스 말풍선(시안 balance-notice-1202 D) — 1번 인연 칸(왼쪽에 밸런스 카드가 살짝 보이는 자리)에서만.
+  // 오늘 아직 안 골랐고 부모가 띄워도 된다고 할 때. [다음에] · [해 볼게요] · 넘기기 · 카드 누르기 중 무엇이든 하면 닫힌다
+  if (tipMemo.key !== batchKey) { tipMemo.key = batchKey; tipMemo.off = false; }
+  const [tipOff, setTipOff] = useState(tipMemo.off);
+  const closeTip = () => { if (!tipMemo.off) { tipMemo.off = true; setTipOff(true); } };
+  // 해시태그 안내(12-03, 시안 hashtag-nudge-1203 B) — 같은 1번 칸 · 같은 말풍선. 밸런스가 먼저:
+  // 밸런스 말풍선이 뜰 수 있는 사람은 그걸 처음 본 묶음이 지난 뒤(다음 인연 묶음 · 다음 실행)에 해시태그 차례가 한 번 온다
+  const tips = useHomeTips();
+  const balanceEligible = balanceTip && balanceIndex >= 0 && !balance?.pick;
+  const hashTurn = hashtagTip && tips.loaded && !tips.hashtagDone && (!balanceEligible || (!!tips.balanceSeen && tips.balanceSeen !== batchKey));
+  const firstIdx = balanceIndex >= 0 ? balanceIndex + 1 : startIndex;
+  const tipOn = balanceEligible && !hashTurn && !tipOff && index === balanceIndex + 1;
+  const hashOn = hashTurn && !tipOff && index === firstIdx;
+  const tipShown = useRef<'' | 'balance' | 'hashtag'>('');
+  const userMoved = useRef(false);   // 손으로 넘겼는지 — 카드가 늦게 들어와 칸이 밀린 건 닫은 것으로 치지 않는다
+  useEffect(() => {
+    if (tipOn) { tipShown.current = 'balance'; markBalanceTipSeen(batchKey); return; }
+    if (hashOn) { tipShown.current = 'hashtag'; userMoved.current = false; return; }
+    // 떠 있던 말풍선에서 다른 칸으로 넘기면 닫은 것으로 친다
+    if (tipShown.current === 'hashtag') { if (userMoved.current) { markHashtagTipDone(); closeTip(); } tipShown.current = ''; return; }
+    if (tipShown.current) { tipShown.current = ''; closeTip(); }
+  }, [tipOn, hashOn]);  // eslint-disable-line react-hooks/exhaustive-deps
+  const closeHashTip = () => { markHashtagTipDone(); tipShown.current = ''; closeTip(); };
 
   // 카드 누름 — 옆 카드는 그 카드로 넘어가기만, 가운데 카드는 상태에 맞는 동작. 카드가 다시 그려지지 않게 콜백은 하나를 계속 쓴다
   const pressRef = useRef<(i: number) => void>(() => {});
   pressRef.current = (i) => {
     const it = ordered[i];
     if (!it) return;
+    if (hashOn) markHashtagTipDone();
+    closeTip();
     if (i !== indexMemo.index) { goTo(i); return; }
     if (it.kind === 'person') { if (it.p.opened) onProfile(it.p.id); else onReveal(it.p.id); }
     else if (it.kind === 'pending') onPending(it.c.hour);
     else if (it.kind === 'balance' && balance && !balance.opened) balance.onOpen();
   };
-  // 방금 골랐으면 — 소개받은 사람이 1번 칸에 생기면 잠깐 뒤 그 카드로 넘어간다
+  // 방금 골랐으면 — 소개받은 사람이 1번 칸에 생기면, 얼굴이 출렁이다 한 명을 콕 집는 것(2.6초)까지 보고 그 카드로 넘어간다
   const prevPick = useRef(balance?.pick ?? '');
   const advanceWanted = useRef(false);
   useEffect(() => {
@@ -165,13 +213,16 @@ export function DiscoveryDeck({ people, pending, batchKey, width, cardHeight, mo
   useEffect(() => {
     if (!advanceWanted.current || !introP || balanceIndex < 0) return;
     advanceWanted.current = false;
-    const t = setTimeout(() => { if (indexMemo.index === balanceIndex) goTo(balanceIndex + 1); }, reduceMotion() ? 600 : 1400);
+    const t = setTimeout(() => { if (indexMemo.index === balanceIndex) goTo(balanceIndex + 1); }, reduceMotion() ? 600 : 3400);
     return () => clearTimeout(t);
   }, [introP?.id]);  // eslint-disable-line react-hooks/exhaustive-deps
-  // 시연도구 '밸런스 카드로 가기'
-  const focusReq = useBalanceFocusReq();
-  useEffect(() => { if (focusReq && balanceIndex >= 0) goTo(balanceIndex); }, [focusReq]);  // eslint-disable-line react-hooks/exhaustive-deps
   const onCardPress = useCallback((i: number) => pressRef.current(i), []);
+  // 같은 쪽 얼굴(흐리게) 다섯 — 가운데가 소개받은 사람, 나머지는 오늘의 인연 사진. 아직 소개받은 사람이 없으면 비운다(찾는 중)
+  const balanceFaces = useMemo(() => {
+    if (!introP?.photo) return [];
+    const others = people.filter((p) => p.photo && p.id !== introP.id).map((p) => thumbUrl(p.photo, 96) ?? (p.photo as string)).slice(0, 4);
+    return [...others.slice(0, 2), thumbUrl(introP.photo, 96) ?? introP.photo, ...others.slice(2)];
+  }, [people, introP]);
 
   const active = ordered[Math.min(index, ordered.length - 1)];
   const compact = cardHeight < 460;
@@ -204,17 +255,40 @@ export function DiscoveryDeck({ people, pending, batchKey, width, cardHeight, mo
           <View style={[{ width: cardW, height: cardHeight, marginRight: GAP }, isWeb ? ({ scrollSnapAlign: 'center', scrollSnapStop: 'always' } as object) : null]}>
             {item.kind === 'person' ? (
               <PersonCard p={item.p} i={i} w={cardW} h={cardHeight} compact={compact} live={Math.abs(i - index) <= 1} focused={i === index} onPress={onCardPress} />
+            ) : item.kind === 'gone' ? (
+              <GoneCardView busy={replacing === item.g.slot} onReplace={() => onReplaceGone?.(item.g.slot)} onFocus={i !== index ? () => goTo(i) : undefined} />
+            ) : item.kind === 'balance' && balance ? (
+              <BalanceCard w={cardW} h={cardHeight} q={balance.q} opened={balance.opened} pick={balance.pick} date={balance.date} faces={balanceFaces}
+                onPress={() => onCardPress(i)} onPick={(k) => { if (i === indexMemo.index && !balance.busy) balance.onPick(k); else onCardPress(i); }} />
             ) : item.kind === 'pending' ? (
               <PendingCardView c={item.c} i={i} w={cardW} h={cardHeight} live={Math.abs(i - index) <= 1} onPress={onCardPress} />
-            ) : item.kind === 'balance' && balance ? (
-              <BalanceCard w={cardW} h={cardHeight} look={balance.look} opened={balance.opened} pick={balance.pick} date={balance.date}
-                onPress={() => onCardPress(i)} onPick={(k) => { if (i === indexMemo.index && !balance.busy) balance.onPick(k); else onCardPress(i); }} />
             ) : (
               <MoreCard {...more} onFocus={i !== index ? () => goTo(i) : undefined} />
             )}
           </View>
         )}
       />
+      {tipOn && (
+        <BalanceTip
+          top={Math.round(cardHeight * 0.3)}
+          maxWidth={cardW - 20}
+          onLater={closeTip}
+          onGo={() => { closeTip(); goTo(balanceIndex); }}
+        />
+      )}
+      {hashOn && (
+        <BalanceTip
+          top={Math.round(cardHeight * 0.3)}
+          maxWidth={cardW - 20}
+          tail={false}
+          icon={<View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}><Text style={{ fontSize: 19, lineHeight: 24, fontWeight: '700', color: palette.neutral[900] }}>#</Text></View>}
+          title="나를 담은 해시태그가 생겼어요"
+          sub="나를 닮은 단어를 5개까지 고르면, 인연 프로필에서 겹치는 태그가 보여요."
+          goLabel="고르러 가기"
+          onLater={closeHashTip}
+          onGo={() => { closeHashTip(); openTagPicker(); }}
+        />
+      )}
       {/* 아래 버튼 줄 — 카드 아래 12, 좌우 30, 높이 52. 마지막 카드에서는 비어 있다 */}
       <View style={{ marginTop: 12, marginHorizontal: SIDE, height: 52 }}>
         <ActionRow
@@ -319,7 +393,7 @@ function arriveText(p: DiscoveryPerson) {
   return p.extra === 'bonus' ? '보너스로 도착한 인연' : '새로 도착한 인연';
 }
 const E = ease.out;
-const CARD_FIELDS = ['id', 'name', 'age', 'photo', 'opened', 'hour', 'extra', 'balanceChip', 'balanceSame', 'region', 'scene', 'verified', 'hiCert'] as const;
+const CARD_FIELDS = ['id', 'name', 'age', 'photo', 'opened', 'hour', 'extra', 'balanceChip', 'balanceSide', 'balanceSame', 'region', 'scene', 'verified', 'hiCert'] as const;
 const PersonCard = memo(function PersonCard({ p, i, w, h, compact, live, focused, onPress }: {
   p: DiscoveryPerson; i: number; w: number; h: number; compact: boolean; live: boolean; focused: boolean; onPress: (i: number) => void;
 }) {
@@ -417,7 +491,7 @@ const PersonCard = memo(function PersonCard({ p, i, w, h, compact, live, focused
       {!!p.balanceChip && (
         <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: veil && !!arriveText(p) ? 50 : 16, alignItems: 'center' }}>
           <View style={{ height: 30, paddingHorizontal: 12, borderRadius: 15, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: 'rgba(255,255,255,0.92)' }}>
-            <ScaleMark tilt={p.balanceChip} />
+            <ScaleMark side={p.balanceSide ?? 'a'} />
             <Text style={{ fontSize: 13, lineHeight: 18, fontWeight: '700', color: colors.text }}>{p.balanceSame ? `같이 ${p.balanceChip}` : p.balanceChip}</Text>
           </View>
         </View>
@@ -469,6 +543,21 @@ function MoreCard({ count, done, busy, onMore, onFocus }: MoreCardProps & { onFo
   );
   // 옆에 살짝 보일 때는 누르면 이 카드로 넘어오기만 한다
   return onFocus ? <Pressable onPress={onFocus} accessibilityLabel="더 소개받기 카드로 이동" style={{ flex: 1 }}><View pointerEvents="none" style={{ flex: 1 }}>{body}</View></Pressable> : body;
+}
+
+// 더 볼 수 없게 된 자리(0190) — '더 소개받기' 카드와 같은 결: 회색 바탕 · 가운데 제목 · 주 버튼 하나(배경 사진 없음)
+function GoneCardView({ busy, onReplace, onFocus }: { busy: boolean; onReplace: () => void; onFocus?: () => void }) {
+  const body = (
+    <View style={{ flex: 1, borderRadius: RADIUS, backgroundColor: colors.bgSoft, paddingVertical: 28, paddingHorizontal: 20, alignItems: 'center', justifyContent: 'center' }}>
+      <Text accessibilityRole="header" style={{ fontSize: 28, lineHeight: 40.6, fontWeight: '700', color: colors.text, textAlign: 'center' }}>{'더 이상 만날 수 없는\n인연이에요'}</Text>
+      <Text style={{ marginTop: 12, fontSize: 14, lineHeight: 23.8, color: colors.text, textAlign: 'center' }}>새로운 한 분을 소개해드릴게요.</Text>
+      <Button
+        size="dock" block={false} label="다시 소개받기" loading={busy} disabled={busy}
+        onPress={onReplace} style={{ marginTop: 32, width: '100%', maxWidth: 260, alignSelf: 'center' }}
+      />
+    </View>
+  );
+  return onFocus ? <Pressable onPress={onFocus} accessibilityLabel="다시 소개받기 카드로 이동" style={{ flex: 1 }}><View pointerEvents="none" style={{ flex: 1 }}>{body}</View></Pressable> : body;
 }
 
 // ── 아래 버튼 줄 ──
@@ -543,7 +632,7 @@ function ActionRow({ item, onReveal, onProfile, onLetter, balance, introComing }
       const when = kstHour() < 12 ? '오늘 12시' : '내일 12시';
       body = (
         <View style={{ height: 52, alignItems: 'center', justifyContent: 'center' }}>
-          <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '600', color: colors.textSecondary }}>{introComing ? `${when}, 새 질문으로 또 만나요` : `오늘은 같은 쪽 사람이 없어요 · ${when}에 또 만나요`}</Text>
+          <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '600', color: colors.textSecondary }}>{introComing ? `${when}, 새 질문으로 또 만나요` : '같은 쪽 사람이 생기면 바로 소개할게요'}</Text>
         </View>
       );
     }

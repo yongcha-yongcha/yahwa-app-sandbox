@@ -28,7 +28,7 @@ function PersonCard({ t }: { t: ExchangeAskTarget }) {
     <View style={{ marginBottom: 16, paddingTop: 24, paddingHorizontal: 16, paddingBottom: 20, borderRadius: radius.card, backgroundColor: colors.bgSoft, alignItems: 'center' }}>
       <CommunityAvatar gender={t.gender} size={64} variant={t.face} />
       <Text numberOfLines={1} style={{ marginTop: 12, fontSize: 16, lineHeight: 22.4, fontWeight: '600', color: colors.text }}>{t.nick}</Text>
-      <Text style={{ marginTop: 6, fontSize: 12, lineHeight: 16.8, color: colors.mute }}>{t.kind === 'post' ? '이 글의 글쓴이' : '이 글에 이야기를 남긴 사람'}</Text>
+      <Text style={{ marginTop: 6, fontSize: 12, lineHeight: 16.8, color: colors.mute }}>{t.kind === 'post' ? '이 글의 작성자' : '이 글에 이야기를 남긴 사람'}</Text>
     </View>
   );
 }

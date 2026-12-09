@@ -5,6 +5,7 @@ import { colors } from '../../tokens';
 import { Button, Card, DockArea, Dot, Switch } from '../../ui';
 import { previewSelectors, usePreview } from '../../lib/previewStore';
 import { MatchProfile } from '../FullProfile';
+import { useMyHashtags } from '../../lib/hashtags';
 import { useMyVerification } from '../credentials/useMyVerification';
 import { useResting, VisibilitySheet } from '../VisibilitySheet';
 import { ContactBlockStatusCard, useContactBlockStatus, useContactBlockSync } from '../ContactBlockGate';
@@ -16,6 +17,7 @@ import type { MyNav } from './nav';
 export function PreviewScreen({ nav }: { nav: MyNav }) {
   const profile = usePreview(previewSelectors.myProfile);
   const verification = useMyVerification(true);  // 승인된 선택 인증만 보인다(0157)
+  const tags = useMyHashtags().data ?? null;
   const { width: winW } = useWindowDimensions();
   return (
     <Screen onBack={nav.back} top={0}>
@@ -29,6 +31,7 @@ export function PreviewScreen({ nav }: { nav: MyNav }) {
           extras: profile.extraAnswers, photos: (profile.photos ?? []).filter(Boolean),
           basicVerified: verification.basicVerified,
           credentials: verification.credentials,
+          tags,
         }}
       />
     </Screen>

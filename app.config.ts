@@ -16,7 +16,8 @@ const config: ExpoConfig = {
     favicon: './assets/logo.png',
   },
   plugins: ['expo-router', 'expo-web-browser'],
-  experiments: { typedRoutes: true },
+  // 시연 링크(GitHub Pages)는 https://yongcha-yongcha.github.io/yahwa-app-sandbox/ 아래에서 열린다 — 그 빌드에서만 하위 경로를 준다(scripts/publish-pages.sh)
+  experiments: { typedRoutes: true, ...(process.env.DEMO_BASE_URL ? { baseUrl: process.env.DEMO_BASE_URL } : {}) },
 };
 
 export default config;

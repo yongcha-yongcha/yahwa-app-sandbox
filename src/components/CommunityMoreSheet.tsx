@@ -31,7 +31,7 @@ export function CommunityMoreSheet({ target, onClose, onBlocked, onEdit, onDelet
   onBlocked?: () => void;
   onEdit?: (t: CommunityMoreTarget) => void;     // 없으면 '고치기' 줄을 그리지 않는다(목록 카드)
   onDelete?: (t: CommunityMoreTarget) => void;   // 지우기 확인 뒤
-  authorLabel?: boolean;                         // 글 상세의 남의 글: "글쓴이 차단"
+  authorLabel?: boolean;                         // 글 상세의 남의 글: "작성자 차단"
 }) {
   const [step, setStep] = useState<Step>('menu');
   const [reason, setReason] = useState('');
@@ -90,7 +90,7 @@ export function CommunityMoreSheet({ target, onClose, onBlocked, onEdit, onDelet
         </>
       ) : (
         <>
-          {!!t.authorId && <SheetRow danger label={post && authorLabel ? '글쓴이 차단' : '이 사람 차단'} icon={(c) => <CIcon name="slash" color={c} />} onPress={() => setStep('block')} />}
+          {!!t.authorId && <SheetRow danger label={post && authorLabel ? '작성자 차단' : '이 사람 차단'} icon={(c) => <CIcon name="slash" color={c} />} onPress={() => setStep('block')} />}
           <SheetRow danger label={post ? '신고하기' : '이 이야기 신고하기'} icon={(c) => <CIcon name="siren" color={c} />} onPress={() => setStep('report')} />
         </>
       ))}

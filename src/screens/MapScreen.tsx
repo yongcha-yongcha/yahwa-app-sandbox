@@ -44,6 +44,7 @@ try {
 // 첫 화면 지도 중심 — 시안 setView(성수뚝섬점 부근, 줌 15)와 같은 자리
 const SEOUL_CENTER = { latitude: 37.5465, longitude: 127.0432 };  // 성수동
 const START_ZOOM = 15;
+const NEAR_KM = 5;  // 지도에 안 보여도 목록에 넣는 거리(지도 가운데 기준)
 
 // 플레이스 카테고리 탭(1013 고정, 순서 그대로) — stores.category 값과 같은 이름을 쓴다
 const PLACE_CATEGORIES = ['전체', '혼술바', '술집', '음식점', '카페', '뷰티', '숙박'];
@@ -138,6 +139,18 @@ export function MapScreen({ nav }: { nav: MyNav }) {
   const webMapRef = useRef<NaverMapWebHandle>(null);
   // 현재 카메라 상태(줌 +/- 기준) — onCameraChanged로 갱신
   const camRef = useRef({ lat: SEOUL_CENTER.latitude, lng: SEOUL_CENTER.longitude, zoom: START_ZOOM });
+  // 범위 넓히기 — 지금 지도 가운데는 그대로 두고, 고른 분류에서 가장 가까운 매장까지 들어오게 넓힌다(여유 30%).
+  // 예전엔 줌 두 단계 + 분류를 '전체'로 풀었다 — 혼술바를 보던 사람에게 다른 분류가 섞여 나왔다
+  function widenToNearest() {
+    const n = view.find(({ s }) => Number.isFinite(s.lat) && Number.isFinite(s.lng));
+    if (!n || !bounds) { zoomBy(-2); return; }
+    const c = { lat: (bounds.south + bounds.north) / 2, lng: (bounds.west + bounds.east) / 2 };
+    const dLat = Math.max(Math.abs((n.s.lat as number) - c.lat) * 1.3, (bounds.north - bounds.south) / 2);
+    const dLng = Math.max(Math.abs((n.s.lng as number) - c.lng) * 1.3, (bounds.east - bounds.west) / 2);
+    const box = { south: c.lat - dLat, north: c.lat + dLat, west: c.lng - dLng, east: c.lng + dLng };
+    if (Platform.OS === 'web') { webMapRef.current?.fitBounds(box); return; }
+    mapRef.current?.animateRegionTo?.({ latitude: box.south, longitude: box.west, latitudeDelta: 2 * dLat, longitudeDelta: 2 * dLng, duration: 300 });
+  }
   function zoomBy(delta: number) {
     if (Platform.OS === 'web') { webMapRef.current?.zoomBy(delta); return; }
     const c = camRef.current;
@@ -338,13 +351,19 @@ export function MapScreen({ nav }: { nav: MyNav }) {
     choose(s.id, 15);
   }
 
-  // 목록 — 접힌 상태는 지도 안의 매장만(범위를 모르면 가까운 순 앞쪽 3곳), '전체 보기'면 전부
+  // 목록 — 접힌 상태는 지도 안 + 지도 가운데에서 5km 안의 매장(범위를 모르면 가까운 순 앞쪽 3곳), '전체 보기'면 전부.
+  // 지도 안만 보이면 가장자리를 살짝 벗어난 매장이 빠졌다(12-03 파트너 피드백 — 600m 앞 매장이 안 보임)
   const [expanded, setExpanded] = useState(false);
-  const inMap = useMemo(() => (bounds
-    ? listed.filter(({ s }) => Number.isFinite(s.lat) && Number.isFinite(s.lng)
-      && (s.lat as number) >= bounds.south && (s.lat as number) <= bounds.north && (s.lng as number) >= bounds.west && (s.lng as number) <= bounds.east)
-    : listed.slice(0, 3)), [listed, bounds]);
-  const shown = expanded ? listed : inMap;
+  const inMap = useMemo(() => {
+    if (!bounds) return listed.slice(0, 3);
+    const c = { lat: (bounds.south + bounds.north) / 2, lng: (bounds.west + bounds.east) / 2 };
+    return listed.filter(({ s }) => Number.isFinite(s.lat) && Number.isFinite(s.lng) && (
+      ((s.lat as number) >= bounds.south && (s.lat as number) <= bounds.north && (s.lng as number) >= bounds.west && (s.lng as number) <= bounds.east)
+      || haversineKm(c.lat, c.lng, s.lat as number, s.lng as number) <= NEAR_KM));
+  }, [listed, bounds]);
+  // 지도 안 · 5km 안이 0곳이어도 '없다'고 하지 않는다 — 지도 가운데에서 가까운 매장 3곳을 대신 보여 준다(12-03 파트너 피드백)
+  const nearFill = !expanded && !!bounds && inMap.length === 0 && view.length > 0;
+  const shown = expanded ? listed : nearFill ? view.slice(0, 3) : inMap;
   // 한 번에 보여 줄 매장 수 — 범위 · 분류를 바꾸면 처음 10곳으로
   const [limit, setLimit] = useState(PAGE);
   useEffect(() => { setLimit(PAGE); }, [expanded, cat]);
@@ -632,10 +651,10 @@ export function MapScreen({ nav }: { nav: MyNav }) {
         )}
       </View>
 
-      {/* 목록 머리 — 지금 보는 범위 개수 + 전체 개수(시안 coupon-box B안). 알약을 누르면 전체 ↔ 지도 안 */}
+      {/* 목록 머리 — 지금 보는 범위 개수 + 전체 개수(시안 coupon-box B안). 알약을 누르면 전체 ↔ 지도 주변 */}
       <View style={{ marginTop: 16, paddingBottom: 6, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
         <View accessibilityRole="header">
-          <Text style={{ fontSize: 12, lineHeight: 18, color: colors.mute }}>{expanded ? '지도 가운데에서 가까운 순' : '지금 지도 안'}</Text>
+          <Text style={{ fontSize: 12, lineHeight: 18, color: colors.mute }}>{expanded ? '지도 가운데에서 가까운 순' : nearFill ? '가까운 순' : `지도 주변 ${NEAR_KM}km`}</Text>
           <Text style={{ marginTop: 2, fontSize: 16, lineHeight: 22, fontWeight: '600', color: colors.inverseStrong }}>
             {expanded ? '전체 혜택' : '혜택 매장'} <Text style={{ color: colors.accentStrong, fontVariant: ['tabular-nums'] }}>{shown.length}곳</Text>
           </Text>
@@ -645,24 +664,21 @@ export function MapScreen({ nav }: { nav: MyNav }) {
             onPress={() => setExpanded((e) => !e)}
             accessibilityRole="button"
             accessibilityState={{ expanded }}
-            accessibilityLabel={expanded ? '지도 안 매장만 보기' : `전체 ${listed.length}곳 보기`}
+            accessibilityLabel={expanded ? `지도 주변 ${NEAR_KM}km 매장만 보기` : `전체 ${listed.length}곳 보기`}
             hitSlop={6}
             style={({ pressed }) => ({ height: 32, paddingLeft: 12, paddingRight: 4, borderRadius: 16, flexDirection: 'row', alignItems: 'center', gap: 2, backgroundColor: pressed ? colors.muted : colors.bgSoft })}
           >
-            <Text style={{ fontSize: 13, lineHeight: 18, fontWeight: '500', color: colors.textSecondary, fontVariant: ['tabular-nums'] }}>{expanded ? '지도 안만' : `전체 ${listed.length}곳`}</Text>
+            <Text style={{ fontSize: 13, lineHeight: 18, fontWeight: '500', color: colors.textSecondary, fontVariant: ['tabular-nums'] }}>{expanded ? '주변만' : `전체 ${listed.length}곳`}</Text>
             <Icon name="chevron-right" size={16} color={colors.textSecondary} />
           </Pressable>
         )}
       </View>
 
-      {/* 빈 범위 */}
+      {/* 매장이 없을 때 — 지도 안 · 주변이 0곳이면 위(nearFill)에서 가까운 매장을 대신 보여 주므로, 여기는 그 분류에 매장이 아예 없을 때만 */}
       {!shown.length && !!storesQ.data && (
         <View style={{ paddingTop: 8, paddingBottom: 8 }}>
-          <Text style={{ marginBottom: 12, fontSize: 14, lineHeight: 22.4, color: colors.sub }}>이 주변에는 아직 입점 매장이 없어요.</Text>
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <PlaceButton label="범위 넓히기" onPress={() => { setCat('전체'); zoomBy(-2); }} />
-            {!expanded && listed.length > 0 && <PlaceButton label="전체 보기" onPress={() => setExpanded(true)} />}
-          </View>
+          <Text style={{ marginBottom: 12, fontSize: 14, lineHeight: 22.4, color: colors.sub }}>{cat === '전체' ? '아직 입점 매장이 없어요.' : `아직 ${cat} 입점 매장이 없어요.`}</Text>
+          {cat !== '전체' && <View style={{ flexDirection: 'row', gap: 8 }}><PlaceButton label="모든 분류 보기" onPress={() => setCat('전체')} /></View>}
         </View>
       )}
       <View style={{ marginTop: 8, gap: 8 }}>
@@ -679,6 +695,8 @@ export function MapScreen({ nav }: { nav: MyNav }) {
           />
         ))}
       </View>
+      {/* 가까운 매장을 대신 보여 줄 때 — 그 매장들이 지도에 들어오게 넓힌다 */}
+      {nearFill && <PlaceButton label="범위 넓히기" style={{ marginTop: 16 }} onPress={widenToNearest} />}
       {/* 긴 목록은 끊어 보여 준다 — 10곳씩 */}
       {shown.length > limit && (
         <PlaceButton

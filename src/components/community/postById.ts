@@ -18,6 +18,10 @@ function toPost(r: any): LoungePost {
     audioDuration: r.audio_duration ?? null,
     time: new Date(r.created_at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric' }),
     createdAt: r.created_at,
+    // 이번 주 도파민 주제 글(0198) — 알림 · '내 글'로 연 글도 상세에 주제가 보이게
+    topicChoice: r.topic_choice === 'a' || r.topic_choice === 'b' ? r.topic_choice : null,
+    topicAnswer: r.topic_answer ?? null,
+    topicWeek: r.topic_week ?? null,
   };
 }
 

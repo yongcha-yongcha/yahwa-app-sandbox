@@ -15,7 +15,7 @@ import { pickAndUploadPhoto, pickPhoto as pickImageFile, uploadPhotoToStorage, c
 import { thumbUrl, CROP_MARK, originalPhoto } from '../../lib/img';
 
 export const MAX_PHOTOS = 6;
-export const MIN_PHOTOS = 1;   // 대표 결정(1120): 대표 사진 1장부터 통과
+export const MIN_PHOTOS = 2;   // 운영 요청(11-30): 대표 사진 포함 2장 이상(예전 앱 기준으로 되돌림)
 const GAP = 8;
 
 // 사진 거절 안내(자동 검사 결과별)
@@ -430,7 +430,7 @@ export function PhotoIntro({ onStandard }: { onStandard: () => void }) {
     <>
       <View style={{ height: 43, justifyContent: 'center' }}><FrameDoodle /></View>
       <T v="stepTitle" style={{ marginTop: 18 }}>당신다운{'\n'}첫 장면을 담아요.</T>
-      <T v="intro" style={{ marginTop: 15 }}>얼굴이 잘 나온 대표 사진 1장은 꼭 필요해요.{'\n'}모든 사진에 본인이 나오게 올려 주세요.</T>
+      <T v="intro" style={{ marginTop: 15 }}>얼굴이 잘 나온 대표 사진을 포함해 2장 이상 올려 주세요.{'\n'}모든 사진에 본인이 나오게 올려 주세요.</T>
       <Pressable onPress={onStandard} onPressIn={press.onPressIn} onPressOut={press.onPressOut} accessibilityRole="button" style={{ alignSelf: 'flex-start', marginTop: 16 }}>
         <Animated.View style={[{ height: 36, paddingLeft: 14, paddingRight: 12, borderRadius: 18, backgroundColor: colors.bgSoft, flexDirection: 'row', alignItems: 'center', gap: 4, overflow: 'hidden' }, press.scaleStyle]}>
           <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: colors.muted, opacity: press.p }} />

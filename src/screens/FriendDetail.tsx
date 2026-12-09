@@ -18,12 +18,13 @@ import { appNav } from '../lib/appNav';
 import { usePairs } from '../lib/pairs';
 import { useTabGuide } from '../lib/tabGuides';
 import { MatchProfile, toFullProfile, regionText, type LikeChip } from '../components/FullProfile';
+import { useMyHashtags, useUserHashtags } from '../lib/hashtags';
 import { FloatingActions, HeartFab, LetterFab, type HeartState, type LetterBtnState } from '../components/affinity/Floating';
 import { PersonSheet, MoreButton } from '../components/affinity/ProfileMenus';
 import { ProfilePhoto } from '../components/affinity/ProfilePhoto';
 import { EnvelopePill, RIcons } from '../components/affinity/icons';
 import { markViewed } from '../lib/viewed';
-import { useMyBalance } from '../lib/balance';
+import { sideOfChip, useBalanceChips, useMyBalance } from '../lib/balance';
 import { batchKey } from '../lib/deck';
 import { useScreenActive } from '../components/KeepAlive';
 import { BackButton, BreathingDots, Button, ConfirmSheet, LeafIcon, NATIVE, T, Tooltip, TopBar, reduceMotion, useGnbBottom, useTabBarClearance } from '../ui';
@@ -44,10 +45,14 @@ export function FriendDetail({
   const myUid = getCurrentUserId();
   const qc = useQueryClient();
   const isMe = myUid === userId;
+  // 나를 담은 해시태그(0200) — 내 태그와 일치하는 건 진하게. 표가 없으면 null → 안 보인다
+  const theirTags = useUserHashtags(userId).data ?? null;
+  const myTags = useMyHashtags().data ?? null;
+  // 오늘의 밸런스 칩 — 이 사람이 오늘 참여했으면 고른 답('전 부먹파예요')
+  const balanceDay = batchKey();
+  const myBalance = useMyBalance(balanceDay).data;
+  const balanceChip = useBalanceChips(balanceDay, isMe ? [] : [userId]).data?.get(userId) ?? null;
   const pairs = usePairs();
-  // 오늘의 밸런스 칩 — 서버가 준 참여자의 답(balance_chip). 밸런스로 소개받은 사람은 내 기록으로도 채운다
-  const myBalance = useMyBalance(batchKey());
-  const sameBalanceChip = myBalance.data?.profile_id === userId ? myBalance.data.chip : null;
   const fabBottom = useTabBarClearance(12);
   const padBottom = useTabBarClearance(12) + 56 + 24;
   const gnbBottom = useGnbBottom();
@@ -228,7 +233,7 @@ export function FriendDetail({
           ) : (
             <>
               <RIcons.lock size={32} color={colors.control} />
-              <Text style={{ marginTop: 16, fontFamily: fontSerif, fontSize: 20, lineHeight: 30, color: colors.text, textAlign: 'center' }}>오늘 무료로 볼 수 있는{'\n'}인연을 모두 봤어요</Text>
+              <Text style={{ marginTop: 16, fontWeight: '600', fontSize: 20, lineHeight: 30, color: colors.text, textAlign: 'center' }}>오늘 무료로 볼 수 있는{'\n'}인연을 모두 봤어요</Text>
               <T v="body3Reading" color={colors.sub} center style={{ marginTop: 8 }}>리프 {VIEW_COST}으로 이 프로필을 볼 수 있어요.</T>
               <View style={{ alignSelf: 'stretch', marginTop: 24, gap: 8 }}>
                 <Button block label={`${VIEW_COST}리프로 프로필 보기`} onPress={askCurrencyAndView} />
@@ -299,7 +304,7 @@ export function FriendDetail({
         {/* 받은 편지 — 편지 알림으로 들어와도 바로 보이게 맨 위 */}
         {incoming && <IncomingLetterCard letter={incoming} onAccept={() => acceptLetter(incoming)} onDecline={() => setDeclineFor(incoming)} />}
         <View onLayout={(e) => { bodyY.current = e.nativeEvent.layout.y; }}>
-          <MatchProfile p={toFullProfile(p as any)} width={contentW} like={isMe ? null : likeChip} balanceChip={isMe ? null : ((p as any).balance_chip ?? sameBalanceChip)} onNameY={(y) => { nameY.current = y; }} />
+          <MatchProfile p={{ ...toFullProfile(p as any), tags: theirTags, myTags: isMe ? null : myTags }} width={contentW} like={isMe ? null : likeChip} balanceChip={isMe ? null : balanceChip} balanceSide={sideOfChip(myBalance?.question, balanceChip ?? '')} onNameY={(y) => { nameY.current = y; }} />
         </View>
       </ScrollView>
 

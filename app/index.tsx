@@ -42,9 +42,12 @@ import { LeafConversionPopup } from '../src/components/LeafConversionPopup';
 import { ProfileGate } from '../src/components/entry/ProfileGate';
 import { RegionRecheck } from '../src/components/entry/RegionRecheck';
 import { regionNeedsRecheck } from '../src/components/entry/profileOptions';
+import { ProfileFillRecheck } from '../src/components/entry/ProfileFillRecheck';
+import { profileLacks } from '../src/lib/profileFill';
 import { SuspendedCard } from '../src/components/affinity/HomeCards';
 import { useMyLetters, letterState } from '../src/lib/letters';
 import { registerAppNav, type AppNavTarget } from '../src/lib/appNav';
+import { registerDemoNav, reportDemoScreen } from '../src/demo/bridge';
 import { prefetchMissions } from '../src/lib/missions';
 import { AffinityFriends } from '../src/screens/AffinityFriends';
 import { LadderGame } from '../src/screens/LadderGame';
@@ -71,7 +74,6 @@ import { refreshVisibleQueriesSoon, queryClient } from '../src/lib/query';
 import { runBackOverrides } from '../src/lib/backHandler';
 import { setReloadSafe } from '../src/lib/useOtaUpdate';
 import { prefetchStoreThumbs } from '../src/lib/prefetchImages';
-import { registerDemoNav, reportDemoScreen } from '../src/demo/bridge';
 
 const PREVIEW_FROM_ENV = process.env.EXPO_PUBLIC_PREVIEW_MODE === '1';
 import { configureIAP, bindIAPUser, unbindIAPUser } from '../src/lib/iap';
@@ -547,10 +549,16 @@ export default function Index() {
   // 사는 곳이 '서울 / 기타' · 시·도만인 예전 회원은 다시 고를 때까지 RegionRecheck(11-27). 저장 직후엔 서버 재조회를 기다리지 않는다
   const [regionFixed, setRegionFixed] = useState(false);
   const needRegion = !PREVIEW_FROM_ENV && !!me && !regionFixed && regionNeedsRecheck(me.region);
+  // 프로필을 완성한 예전 회원 중 사진 2장 · 이야기 2장이 안 되면 채울 때까지 ProfileFillRecheck(11-30).
+  // 서버 값과 로컬(저장 직후 바로 바뀜)이 둘 다 모자랄 때만 막는다 — 저장하면 재조회를 기다리지 않고 풀린다
+  const [fillOpen, setFillOpen] = useState(false);
+  const lackServer = profileLacks({ photos: me?.photos, ideal: me?.intro_want, extras: me?.extra_answers });
+  const lackLocal = profileLacks({ photos: myProfile.photos, ideal: myProfile.introWant, extras: myProfile.extraAnswers });
+  const needFill = !PREVIEW_FROM_ENV && !!me && !!me.profile_completed && lackServer.lacking && lackLocal.lacking;
   const entryScreen = (!session && (!!authPrompt || !!welcome)) || authHold || introFinishing
     || (!!session && (PREVIEW_FROM_ENV
       ? !myProfile.onboarded
-      : !me || !me.age_locked || (!me.profile_completed && String(me.created_at ?? '') >= PROFILE_REQUIRED_SINCE) || needRegion));
+      : !me || !me.age_locked || (!me.profile_completed && String(me.created_at ?? '') >= PROFILE_REQUIRED_SINCE) || needRegion || needFill));
   // 시연도구에 지금 화면 알리기
   const demoEntry = !session ? (welcome ? 'welcome' : authPrompt ? 'auth' : null) : entryScreen ? 'signup' : null;
   useEffect(() => { reportDemoScreen(tab, overlay, demoEntry); }, [tab, overlay, demoEntry]);
@@ -711,6 +719,17 @@ export default function Index() {
       return (
         <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top', 'bottom']}>
           <RegionRecheck current={me.region} onDone={() => { setRegionFixed(true); meQuery.refetch(); }} />
+        </SafeAreaView>
+      );
+    }
+    else if (needFill) {
+      return fillOpen ? (
+        <SafeAreaView style={{ flex: 1, backgroundColor: colors.surface }} edges={['top']}>
+          <ProfileEdit onBack={() => setFillOpen(false)} />
+        </SafeAreaView>
+      ) : (
+        <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top', 'bottom']}>
+          <ProfileFillRecheck photos={lackLocal.photos} stories={lackLocal.stories} onFill={() => setFillOpen(true)} />
         </SafeAreaView>
       );
     }

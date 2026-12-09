@@ -44,6 +44,9 @@ export type LoungePost = {
   attachments?: string[];  // 게시물 이미지 URL — 첫 장이 목록 썸네일
   audioUrl?: string | null;      // 음성 메시지 URL (0101)
   audioDuration?: number | null; // 음성 길이(초)
+  topicChoice?: 'a' | 'b' | null; // 이번 주 도파민 주제 글 — 고른 쪽(0198)
+  topicAnswer?: string | null;    // 그때 고른 답 글자('지워 줬으면')
+  topicWeek?: string | null;      // 그 주(월요일) — 이번 주 질문과 맞으면 상세에 질문도 보인다
 };
 
 export const LOUNGE_POSTS: LoungePost[] = [

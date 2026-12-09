@@ -153,6 +153,7 @@ function boundsOf(map: any): MapBounds | null {
 export type NaverMapWebHandle = {
   zoomBy: (delta: number) => void;
   focus: (lat: number, lng: number, zoom?: number) => void;
+  fitBounds: (b: MapBounds) => void;
 };
 
 // 기존 핀 — 대표 이미지가 있으면 원형 썸네일(30px), 없으면 점(14px). 줌인 시 매장명(+웨이팅) 라벨.
@@ -211,6 +212,13 @@ export const NaverMapWeb = forwardRef<NaverMapWebHandle, {
       const ll = new naver.maps.LatLng(lat, lng);
       if (zoom != null && typeof m.morph === 'function') m.morph(ll, zoom);
       else m.panTo(ll);
+    },
+    // 이 사각형이 다 들어오게 맞춘다(범위 넓히기 — 가장 가까운 매장까지)
+    fitBounds: (b) => {
+      const m = mapRef.current;
+      const naver = window.naver;
+      if (!m || !naver?.maps) return;
+      m.fitBounds(new naver.maps.LatLngBounds(new naver.maps.LatLng(b.south, b.west), new naver.maps.LatLng(b.north, b.east)));
     },
   }), []);
 

@@ -2,7 +2,7 @@
 // 보유 포인트 카드 → 매장별 적립 줄(태그히어 동기화 시각) + 포인트 사용 기록 → '리프로 바꾸기' → '포인트는 어떻게 쓰나요?'(시트)
 import React, { useState } from 'react';
 import { Text, View } from 'react-native';
-import { colors, fontSerif } from '../../tokens';
+import { colors } from '../../tokens';
 import { BottomSheet, Button, Card, Row, SheetHeader } from '../../ui';
 import { useMySpendHistory, useMyStoreBalances, POINTS_PER_LEAF } from '../../lib/hooks';
 import { previewSelectors, usePreview } from '../../lib/previewStore';
@@ -30,7 +30,7 @@ export function PointLedgerScreen({ nav }: { nav: MyNav }) {
     <Screen title="매장 포인트 내역" onBack={nav.back}>
       <Card pad={16} style={{ borderRadius: 18 }}>
         <Text style={{ fontSize: 13, lineHeight: 22.75, color: colors.sub }}>보유 포인트</Text>
-        <Text style={{ fontFamily: fontSerif, fontSize: 32, lineHeight: 46, color: colors.text }}>{points.toLocaleString()} P</Text>
+        <Text style={{ fontWeight: '600', fontSize: 32, lineHeight: 46, color: colors.text }}>{points.toLocaleString()} P</Text>
       </Card>
       {empty ? (
         <View style={{ marginTop: 20 }}><EmptyLine>아직 내역이 없어요.</EmptyLine></View>

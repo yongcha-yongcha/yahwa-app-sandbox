@@ -8,7 +8,15 @@ import {
 import { PEOPLE } from '../people';
 import { fullMeFields, myHeartRows, ALL_GUIDES_SEEN, manAge } from '../seed/users';
 import type { Scenario } from '../scenario';
-import { BALANCE_Q, type BalanceSide } from '../../components/affinity/balance/content';
+import type { BalanceQuestion, BalanceSide } from '../../components/affinity/balance/content';
+
+// 오늘의 밸런스 질문 — 실제 서버(0196 balance_questions)와 같은 목록 · 순서. 12-01부터 하루(정오~정오)에 한 문제씩 돈다
+const BALANCE_QS: BalanceQuestion[] = [{"text": "탕수육, 당신은?","a": {"label": "부먹","sub": "소스를 부어서","chip": "부먹파"},"b": {"label": "찍먹","sub": "소스에 찍어서","chip": "찍먹파"}},{"text": "당신의 하루는?","a": {"label": "아침형","sub": "해 뜨면 쌩쌩","chip": "아침형"},"b": {"label": "저녁형","sub": "밤에 살아나","chip": "저녁형"}},{"text": "첫 만남은?","a": {"label": "낮","sub": "밝을 때 카페","chip": "낮데이트파"},"b": {"label": "밤","sub": "저녁에 한잔","chip": "밤데이트파"}},{"text": "주말 데이트는?","a": {"label": "동네","sub": "편한 단골집","chip": "동네파"},"b": {"label": "핫플","sub": "요즘 뜨는 곳","chip": "핫플파"}},{"text": "연애할 때 연락은?","a": {"label": "자주","sub": "틈틈이 일상 공유","chip": "자주파"},"b": {"label": "가끔","sub": "만나서 몰아서","chip": "가끔파"}},{"text": "하루 동안 초능력이 생긴다면?","a": {"label": "순간이동","sub": "어디든 바로","chip": "순간이동파"},"b": {"label": "투명인간","sub": "아무도 모르게","chip": "투명인간파"}},{"text": "알람이 울리면?","a": {"label": "바로","sub": "한 번에 벌떡","chip": "칼기상파"},"b": {"label": "5분만","sub": "조금만 더…","chip": "5분만파"}},{"text": "민트초코, 당신은?","a": {"label": "민초","sub": "상쾌하고 달콤해","chip": "민초파"},"b": {"label": "반민초","sub": "치약 맛이야","chip": "반민초파"}},{"text": "기념일은?","a": {"label": "챙긴다","sub": "100일 · 1주년 꼭","chip": "기념일파"},"b": {"label": "평소에","sub": "매일이 기념일","chip": "평소파"}},{"text": "여행 일정은?","a": {"label": "빽빽","sub": "하나라도 더","chip": "알찬파"},"b": {"label": "느슨","sub": "쉬는 게 여행","chip": "여유파"}},{"text": "휴대폰 배터리는?","a": {"label": "꽉 채워","sub": "수시로 충전","chip": "완충파"},"b": {"label": "끝까지","sub": "빨간불까지 버티기","chip": "버티기파"}},{"text": "데이트 코스는?","a": {"label": "짜 온다","sub": "동선까지 완벽","chip": "계획파"},"b": {"label": "그때그때","sub": "발길 닿는 대로","chip": "즉흥파"}},{"text": "붕어빵, 어디부터?","a": {"label": "머리","sub": "머리부터 덥석","chip": "머리파"},"b": {"label": "꼬리","sub": "꼬리부터 바삭","chip": "꼬리파"}},{"text": "시간 여행을 한다면?","a": {"label": "과거","sub": "그때로 돌아가기","chip": "과거파"},"b": {"label": "미래","sub": "앞날 미리 보기","chip": "미래파"}},{"text": "내 방은?","a": {"label": "깔끔","sub": "모든 게 제자리","chip": "정리파"},"b": {"label": "자유","sub": "어디 있는지 다 알아","chip": "자유파"}},{"text": "붕어빵 속은?","a": {"label": "팥","sub": "역시 근본","chip": "팥붕파"},"b": {"label": "슈크림","sub": "부드럽게 달콤","chip": "슈붕파"}},{"text": "좋아하는 사람이 생기면?","a": {"label": "먼저","sub": "내가 먼저 다가가","chip": "직진파"},"b": {"label": "기다린다","sub": "신호를 기다려","chip": "기다림파"}},{"text": "훌쩍 떠난다면?","a": {"label": "바다","sub": "파도 소리","chip": "바다파"},"b": {"label": "산","sub": "숲 냄새","chip": "산파"}},{"text": "다퉜을 때","a": {"label": "바로","sub": "그날 바로 풀기","chip": "바로파"},"b": {"label": "천천히","sub": "생각 정리 후 대화","chip": "시간파"}},{"text": "샤워는 언제?","a": {"label": "아침","sub": "개운하게 시작","chip": "아침샤워파"},"b": {"label": "저녁","sub": "하루를 씻어내고","chip": "저녁샤워파"}},{"text": "라면 면발은?","a": {"label": "꼬들면","sub": "살짝 덜 익혀서","chip": "꼬들파"},"b": {"label": "퍼진면","sub": "푹 익혀서","chip": "퍼진면파"}},{"text": "급하지 않은 연락은?","a": {"label": "전화","sub": "목소리가 편해","chip": "전화파"},"b": {"label": "문자","sub": "글이 편해","chip": "문자파"}},{"text": "평생 하나만 먹는다면?","a": {"label": "밥","sub": "한식이 최고","chip": "밥파"},"b": {"label": "빵","sub": "빵 없인 못 살아","chip": "빵파"}},{"text": "데이트 비용은?","a": {"label": "번갈아","sub": "이번엔 내가","chip": "번갈아파"},"b": {"label": "모아서","sub": "데이트 통장","chip": "통장파"}},{"text": "치킨 시킬 때?","a": {"label": "양념","sub": "달콤하게 버무린","chip": "양념파"},"b": {"label": "후라이드","sub": "바삭한 그대로","chip": "후라이드파"}},{"text": "애정 표현은?","a": {"label": "말로","sub": "좋아한다고 자주","chip": "표현파"},"b": {"label": "행동으로","sub": "챙겨주는 걸로","chip": "행동파"}},{"text": "여행지에서 하루","a": {"label": "호캉스","sub": "좋은 숙소에서 쉬기","chip": "호캉스파"},"b": {"label": "관광","sub": "많이 보고 걷기","chip": "관광파"}},{"text": "메시지가 오면?","a": {"label": "바로","sub": "보자마자 답장","chip": "칼답파"},"b": {"label": "천천히","sub": "여유 있게 답장","chip": "느긋파"}},{"text": "중국집에서 고민 끝에","a": {"label": "짜장","sub": "달콤 고소하게","chip": "짜장파"},"b": {"label": "짬뽕","sub": "얼큰 시원하게","chip": "짬뽕파"}},{"text": "쉬는 날엔?","a": {"label": "집콕","sub": "집이 최고야","chip": "집콕파"},"b": {"label": "나들이","sub": "밖으로 나가야지","chip": "나들이파"}},{"text": "연애 중 휴대폰은?","a": {"label": "오픈","sub": "숨길 게 없어","chip": "오픈파"},"b": {"label": "각자","sub": "서로의 영역 존중","chip": "각자파"}},{"text": "한겨울에도 커피는?","a": {"label": "아아","sub": "얼죽아 그 자체","chip": "아아파"},"b": {"label": "따아","sub": "따뜻하게 호호","chip": "따아파"}},{"text": "만남은?","a": {"label": "자주","sub": "짧게라도 자주","chip": "자주봄파"},"b": {"label": "길게","sub": "주말에 하루 종일","chip": "주말파"}},{"text": "여행 짐은?","a": {"label": "가볍게","sub": "백팩 하나","chip": "미니멀파"},"b": {"label": "넉넉히","sub": "혹시 몰라서","chip": "만반파"}},{"text": "잠을 고를 수 있다면?","a": {"label": "4시간","sub": "짧게 자도 쌩쌩","chip": "쇼트슬리퍼"},"b": {"label": "10시간","sub": "푹 자고 행복","chip": "꿀잠파"}},{"text": "더 좋은 계절은?","a": {"label": "여름","sub": "쨍하고 뜨거운","chip": "여름파"},"b": {"label": "겨울","sub": "춥지만 포근한","chip": "겨울파"}},{"text": "매운 음식, 당신은?","a": {"label": "맵게","sub": "매울수록 신나","chip": "맵부심파"},"b": {"label": "순하게","sub": "맛있게 맵게만","chip": "순한맛파"}},{"text": "고깃집에서 집게는?","a": {"label": "내가","sub": "굽는 게 재밌어","chip": "집게파"},"b": {"label": "맡긴다","sub": "먹는 담당","chip": "먹방파"}},{"text": "영화 볼 때?","a": {"label": "영화관","sub": "큰 화면 큰 소리","chip": "영화관파"},"b": {"label": "집에서","sub": "누워서 편하게","chip": "집영화파"}},{"text": "연애는?","a": {"label": "공개","sub": "주변에 자랑","chip": "공개파"},"b": {"label": "비밀","sub": "우리끼리만","chip": "비밀파"}},{"text": "공항에는?","a": {"label": "일찍","sub": "3시간 전 도착","chip": "일찍파"},"b": {"label": "딱 맞게","sub": "아슬아슬하게","chip": "스릴파"}},{"text": "오늘 저녁 외식이라면?","a": {"label": "고기","sub": "지글지글 구워서","chip": "고기파"},"b": {"label": "회","sub": "싱싱하게 한 점","chip": "회파"}},{"text": "운동은 어디서?","a": {"label": "실내","sub": "헬스 · 필라테스","chip": "실내파"},"b": {"label": "야외","sub": "러닝 · 등산","chip": "야외파"}},{"text": "하나만 할 수 있다면?","a": {"label": "동물 말","sub": "반려동물과 수다","chip": "동물말파"},"b": {"label": "외국어","sub": "세상 모든 언어","chip": "외국어파"}},{"text": "장거리 연애, 가능?","a": {"label": "가능","sub": "마음만 있으면","chip": "가능파"},"b": {"label": "어려워","sub": "가까이 있어야","chip": "근거리파"}},{"text": "피자 테두리는?","a": {"label": "먹는다","sub": "끝까지 남김없이","chip": "테두리파"},"b": {"label": "남긴다","sub": "속만 쏙쏙","chip": "속살파"}},{"text": "사랑이 시작되는 건?","a": {"label": "첫눈에","sub": "첫인상이 전부","chip": "첫눈파"},"b": {"label": "천천히","sub": "알아갈수록 스며들게","chip": "스며듦파"}},{"text": "같이 산다면?","a": {"label": "강아지","sub": "꼬리 흔드는 다정함","chip": "강아지파"},"b": {"label": "고양이","sub": "도도한 매력","chip": "고양이파"}},{"text": "휴가는?","a": {"label": "몰아서","sub": "한 번에 길게","chip": "몰아쓰기파"},"b": {"label": "쪼개서","sub": "짧게 자주","chip": "쪼개기파"}},{"text": "국밥은?","a": {"label": "따로","sub": "밥은 따로","chip": "따로파"},"b": {"label": "말아서","sub": "처음부터 국에","chip": "말아파"}},{"text": "노래방에서 나는?","a": {"label": "부른다","sub": "마이크는 내 거","chip": "마이크파"},"b": {"label": "듣는다","sub": "탬버린 담당","chip": "탬버린파"}},{"text": "깜짝 이벤트는?","a": {"label": "좋아","sub": "설레는 서프라이즈","chip": "서프라이즈파"},"b": {"label": "미리","sub": "미리 말해줘","chip": "예고파"}},{"text": "일요일 밤엔?","a": {"label": "준비","sub": "내일을 미리","chip": "준비파"},"b": {"label": "논다","sub": "주말은 끝까지","chip": "끝까지파"}},{"text": "끌리는 사람은?","a": {"label": "비슷한","sub": "말이 잘 통하는","chip": "닮은꼴파"},"b": {"label": "반대인","sub": "나를 채워주는","chip": "반대파"}},{"text": "아침밥은?","a": {"label": "먹는다","sub": "든든하게 시작","chip": "아침밥파"},"b": {"label": "거른다","sub": "잠이 더 소중해","chip": "늦잠파"}},{"text": "멋진 풍경 앞에서","a": {"label": "찍는다","sub": "남는 건 사진","chip": "사진파"},"b": {"label": "본다","sub": "눈에 담기","chip": "눈으로파"}},{"text": "여행지에서 밥은?","a": {"label": "맛집","sub": "줄 서도 유명한 곳","chip": "맛집파"},"b": {"label": "골목집","sub": "현지인 단골집","chip": "골목파"}},{"text": "딱 하나만 고르면?","a": {"label": "단맛","sub": "달콤한 게 최고","chip": "단맛파"},"b": {"label": "짠맛","sub": "짭짤한 게 최고","chip": "짠맛파"}},{"text": "선물 고를 때","a": {"label": "실용","sub": "필요한 걸로","chip": "실용파"},"b": {"label": "감성","sub": "의미 있는 걸로","chip": "감성파"}},{"text": "받고 싶은 건?","a": {"label": "편지","sub": "마음 담은 글","chip": "편지파"},"b": {"label": "선물","sub": "손에 쥐는 마음","chip": "선물파"}}];
+const BALANCE_START = Date.parse('2026-12-01T00:00:00Z');
+function balanceQ(day: string): BalanceQuestion {
+  const n = Math.floor((Date.parse(day + 'T00:00:00Z') - BALANCE_START) / 86_400_000);
+  return BALANCE_QS[((n % BALANCE_QS.length) + BALANCE_QS.length) % BALANCE_QS.length];
+}
 
 // ── 가격 · 규칙(리프 정책 v2 · 0187) ─────────────────────────────────────────
 const EVENT_UNTIL = Date.parse('2027-01-01T00:00:00+09:00');   // 연말까지 오픈 특별가
@@ -110,7 +118,7 @@ function balanceChipOf(id: string): string | null {
   const viewer = uid();
   const mine = viewer ? table('balance_picks').find((b) => b.user_id === viewer && b.day === batchDate()) : undefined;
   const side = theirBalance(id, mine);
-  return side ? BALANCE_Q[side].chip : null;
+  return side ? balanceQ(batchDate())[side].chip : null;
 }
 // 보여 줄 수 있는 사람만(프로필 완성 · 공개 중지 아님 · 숨김 아님)
 function rowsFor(ids: string[], includeHidden: boolean): Row[] {
@@ -119,6 +127,23 @@ function rowsFor(ids: string[], includeHidden: boolean): Row[] {
   return ids.map((id) => userById(id))
     .filter((u): u is Row => !!u && u.id !== viewer && !!u.profile_completed && !u.affinity_suspended && (includeHidden || !u.affinity_hidden))
     .map((u) => profileRow(u, feat));
+}
+
+function myBalancePick(): Row | undefined {
+  const viewer = uid();
+  return viewer ? table('balance_picks').find((b) => b.user_id === viewer && b.day === batchDate()) : undefined;
+}
+function myBalanceChip(): string | null {
+  const p = myBalancePick();
+  return p ? balanceQ(batchDate())[p.choice as BalanceSide].chip : null;
+}
+function myBalance(): Row | null {
+  if (!uid() || !eligible(me())) return null;
+  const day = batchDate();
+  const q = balanceQ(day);
+  const p = myBalancePick();
+  const prof = p?.profile_id ? rowsFor([p.profile_id], true)[0] ?? null : null;
+  return { day, question: q, choice: p?.choice ?? null, chip: p ? q[p.choice as BalanceSide].chip : null, profile: prof, ever_picked: table('balance_picks').some((b) => b.user_id === uid()) };
 }
 
 // ── 오늘의 인연 배치(실제 deck_candidates · deck_pick · ensure_deck_batch) ─────────
@@ -266,7 +291,7 @@ export const rpc: Record<string, (args: any) => any> = {
     const viewer = uid();
     if (viewer && !eligible(me())) return [];
     // 밸런스로 앞당겨 소개한 사람은 원래 칸에서 빼고 밸런스 자리에 보인다(시연판은 사람이 적어 배치 안에서 데려온다)
-    const pulled = new Set(viewer ? table('friend_deck_extras').filter((e) => e.user_id === viewer && e.day === batchDate() && e.balance).map((e) => e.profile_id) : []);
+    const pulled = new Set(viewer ? table('balance_picks').filter((b) => b.user_id === viewer && b.day === batchDate() && b.profile_id).map((b) => b.profile_id) : []);
     const ids = ensureBatch().filter((id) => !pulled.has(id));
     const out: Row[] = rowsFor(ids, false).map((r) => ({ ...r, slot: ids.indexOf(r.user_id), extra: null, extra_at: null }));
     if (viewer) {
@@ -274,11 +299,14 @@ export const rpc: Record<string, (args: any) => any> = {
       const extras = table('friend_deck_extras').filter((e) => e.user_id === viewer && e.day === batch && !ids.includes(e.profile_id));
       for (const e of extras) {
         const r = rowsFor([e.profile_id], true)[0];
-        if (r) out.push({ ...r, slot: null, extra: e.balance ? 'balance' : e.bonus ? 'bonus' : 'paid', extra_at: e.created_at, balance_chip: e.balance ? BALANCE_Q[e.balance as BalanceSide].chip : null });
+        if (r) out.push({ ...r, slot: null, extra: e.bonus ? 'bonus' : 'paid', extra_at: e.created_at });
       }
     }
     return out;
   },
+  // 이번 배치에서 볼 수 없게 된 자리(탈퇴 · 쉬어 가기 등) — 시연판 사람들은 그대로라 늘 없다(실제 0190)
+  my_deck_gone_slots: () => [],
+  deck_replace_gone: () => ({ ok: false, reason: 'none' }),
   deck_next_available: () => !uid() || nextPids(RULE.extraPerBuy).length >= RULE.extraPerBuy,
 
   // 추가 소개 — 20리프로 두 명, 배치당 한 번
@@ -293,29 +321,30 @@ export const rpc: Record<string, (args: any) => any> = {
     return 'ok';
   },
 
-  // 오늘의 밸런스 — 이번 배치에 고른 답(없으면 null)
-  get_my_balance: () => {
-    const viewer = uid();
-    if (!viewer) return null;
-    const r = table('balance_picks').find((b) => b.user_id === viewer && b.day === batchDate());
-    return r ? { choice: r.choice, chip: r.chip, profile_id: r.profile_id } : null;
-  },
-  // 답 고르기 — 하루 한 번. 같은 쪽을 고른 한 사람을 오늘의 인연에 더한다(실제는 같은 답을 고른 회원 중에서 고른다)
+  // 오늘의 밸런스(실제 0196 get_my_balance) — 오늘의 질문 · 내 답 · 그 답으로 소개받은 사람(인연 카드 한 장 모양). 비회원 · 인연 자격 없음이면 null
+  get_my_balance: () => myBalance(),
+  // 답 고르기 — 하루 한 번. 같은 쪽을 고른 한 사람을 붙인다(실제는 같은 답을 고른 새 회원 중에서 고른다)
   pick_balance: ({ p_choice }: { p_choice: BalanceSide }) => {
     myRow();
     if (p_choice !== 'a' && p_choice !== 'b') throw new Error('invalid choice');
+    if (!eligible(me())) throw new DemoError('프로필을 완성하면 참여할 수 있어요', '42501');
     const batch = batchDate();
-    const had = table('balance_picks').find((b) => b.user_id === ME_ID && b.day === batch);
-    if (had) return { choice: had.choice, chip: had.chip, profile_id: had.profile_id };
-    // 같은 쪽을 고른 사람 — 이번 배치 밖의 새 사람이 먼저. 시연판은 사람이 적어서 없으면 아직 공개 전인 오늘의 인연을 앞당긴다
-    const batchIds = ensureBatch();
-    const kst = new Date(now() + 9 * HOUR).getUTCHours();
-    const open = kst >= 21 ? 8 : kst >= 18 ? 6 : kst >= 15 ? 4 : kst >= 12 ? 2 : 8;
-    const pid = nextPids(1)[0] ?? batchIds.slice(open).slice(-1)[0] ?? batchIds.slice(-1)[0] ?? null;
-    const chip = BALANCE_Q[p_choice].chip;
-    insertRows('balance_picks', { user_id: ME_ID, day: batch, choice: p_choice, chip, profile_id: pid });
-    if (pid) insertRows('friend_deck_extras', { user_id: ME_ID, profile_id: pid, day: batch, bonus: false, balance: p_choice });
-    return { choice: p_choice, chip, profile_id: pid };
+    if (!table('balance_picks').some((b) => b.user_id === ME_ID && b.day === batch)) {
+      // 같은 쪽 사람 — 이번 배치 밖의 새 사람이 먼저. 시연판은 사람이 적어서 없으면 아직 공개 전인 오늘의 인연을 앞당긴다
+      const batchIds = ensureBatch();
+      const kst = new Date(now() + 9 * HOUR).getUTCHours();
+      const open = kst >= 21 ? 8 : kst >= 18 ? 6 : kst >= 15 ? 4 : kst >= 12 ? 2 : 8;
+      const pid = nextPids(1)[0] ?? batchIds.slice(open).slice(-1)[0] ?? batchIds.slice(-1)[0] ?? null;
+      insertRows('balance_picks', { user_id: ME_ID, day: batch, choice: p_choice, profile_id: pid });
+      // 시연판은 사람이 적어 오늘의 인연 중 한 명을 앞당기므로, 그 사람이 원래 칸에서 빠지게 덱을 다시 읽힌다(실제 서버는 덱 밖의 새 사람이라 필요 없다)
+      if (pid && batchIds.includes(pid)) setTimeout(() => { void import('../../lib/query').then((m) => m.queryClient.invalidateQueries({ queryKey: ['my-deck'] })); }, 0);
+    }
+    return myBalance();
+  },
+  // 오늘 참여한 사람들의 고른 답 칩(실제 0196 get_balance_chips)
+  get_balance_chips: ({ p_ids }: { p_ids: string[] }) => {
+    if (!uid()) return [];
+    return (p_ids ?? []).slice(0, 50).map((id) => ({ user_id: id, chip: id === ME_ID ? myBalanceChip() : balanceChipOf(id) })).filter((r) => !!r.chip);
   },
 
   // 목록용 프로필 — 나와 관련된 사람만. target_user를 주면 그 한 명
@@ -610,7 +639,6 @@ export const controls = {
   resetBalance() {
     const batch = batchDate();
     deleteRows('balance_picks', (b) => b.user_id === ME_ID && b.day === batch);
-    deleteRows('friend_deck_extras', (e) => e.user_id === ME_ID && e.day === batch && !!e.balance);
   },
   setMyGender(g: 'F' | 'M') {
     const u = me();

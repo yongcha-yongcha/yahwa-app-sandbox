@@ -161,8 +161,8 @@ export const layout = {
 export const z = { screen: 0, sticky: 3, gnb: 5, toast: 40, tooltip: 55, sheet: 60, top: 100 } as const;
 
 // ── 글꼴 ─────────────────────────────────────────────────────────────────────
-// 제목은 고운바탕(명조) Bold 하나, 나머지는 Pretendard(굵기는 fontWeight로 — src/lib/appFont.ts가 글꼴 파일을 고른다).
-// 11-22 Regular → Bold(폰에서 명조가 너무 얇아 보였다 · 시안 type-icons A안)
+// 모두 Pretendard(굵기는 fontWeight로 — src/lib/appFont.ts가 글꼴 파일을 고른다).
+// 고운바탕(명조) Bold는 편지(편지지 글 · 편지 첫 줄 · 마음이 간 곳 문장)와 웰컴 문구에만(12-01, 예전엔 제목 전체가 명조였다).
 export const fontSerif = 'GowunBatang-Bold';
 // iOS system font is the design intent. RN uses font family undefined → system on iOS.
 // Android: Pretendard bundled as a font (loaded in app/_layout).
@@ -172,26 +172,27 @@ export const fontFamily = Platform.select({
   default: undefined,
 });
 
-const serif = (fontSize: number, lineHeight: number, letterSpacing = 0): TextStyle =>
-  ({ fontFamily: fontSerif, fontWeight: '400', fontSize, lineHeight, letterSpacing, color: colors.text });
+// 예전 명조 제목 자리 — Pretendard 600(12-01). 크기 · 줄 높이 · 자간은 명조 때 값 그대로
+const title = (fontSize: number, lineHeight: number, letterSpacing = 0): TextStyle =>
+  ({ fontWeight: '600', fontSize, lineHeight, letterSpacing, color: colors.text });
 const sans = (fontWeight: TextStyle['fontWeight'], fontSize: number, lineHeight: number, color: string = colors.text): TextStyle =>
   ({ fontWeight, fontSize, lineHeight, letterSpacing: 0, color });
 
 // 글자 프리셋(spec §1.4 "화면에서 실제로 쓰는 값" + tokens.css 스타일 토큰). 본문 자간은 0.
 export const type = {
-  // 명조
-  display1: serif(30, 45, -1),
-  display2: serif(26, 39, -1),
-  title1: serif(24, 36, -0.6),
-  title2: serif(22, 33, -0.6),
-  title3: serif(20, 30, -0.6),
-  title4: serif(18, 27, -0.6),
-  tabTitle: serif(26, 40, 0),        // 탭 화면 큰 제목(오늘의 인연·마음함·편지함·커뮤니티·마이페이지)
-  stepTitle: serif(29, 43.5, -1),    // 가입 단계 큰 제목
-  stepTitleM: serif(27, 40.5, -1),   // 상세 정보·미리보기 제목
-  stepTitleS: serif(25, 37.5, -1),   // 자기소개 제목
-  sheetTitleSerif: serif(20, 29, 0), // 질문 시트 제목
-  quote: serif(12, 20.4, 0),
+  // 큰 제목(예전 명조)
+  display1: title(30, 45, -1),
+  display2: title(26, 39, -1),
+  title1: title(24, 36, -0.6),
+  title2: title(22, 33, -0.6),
+  title3: title(20, 30, -0.6),
+  title4: title(18, 27, -0.6),
+  tabTitle: title(26, 40, 0),        // 탭 화면 큰 제목(오늘의 인연·마음함·편지함·커뮤니티·마이페이지)
+  stepTitle: title(29, 43.5, -1),    // 가입 단계 큰 제목
+  stepTitleM: title(27, 40.5, -1),   // 상세 정보·미리보기 제목
+  stepTitleS: title(25, 37.5, -1),   // 자기소개 제목
+  sheetTitleSerif: title(20, 29, 0), // 질문 시트 제목
+  quote: title(12, 20.4, 0),
   // 고딕 — 제목
   heading1: sans('600', 26, 36.4),
   heading2: sans('600', 20, 28),

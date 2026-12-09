@@ -7,7 +7,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, dur, ease } from '../../tokens';
 import { NATIVE, reduceMotion } from '../../ui';
 
-export function PageModal({ open, onRequestClose, children }: { open: boolean; onRequestClose: () => void; children: React.ReactNode }) {
+// hidden: 열린 채로 잠깐 가린다(그 위에 다른 화면을 띄울 때 — 앱 Modal은 맨 위에 떠서 가려야 한다). 움직임 없이 사라졌다가 풀리면 바로 그 자리에
+export function PageModal({ open, hidden = false, onRequestClose, children }: { open: boolean; hidden?: boolean; onRequestClose: () => void; children: React.ReactNode }) {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const [mounted, setMounted] = useState(open);
@@ -22,7 +23,7 @@ export function PageModal({ open, onRequestClose, children }: { open: boolean; o
         .start(({ finished }) => { if (finished) setMounted(false); });
     }
   }, [open, v]);
-  if (!mounted) return null;
+  if (!mounted || hidden) return null;
   const still = reduceMotion();
   return (
     <Modal visible transparent animationType="none" onRequestClose={onRequestClose} statusBarTranslucent navigationBarTranslucent>

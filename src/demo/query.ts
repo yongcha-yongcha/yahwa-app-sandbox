@@ -6,6 +6,9 @@ import { table, insertRows, updateRows, deleteRows, logRequest, type Row } from 
 type Result = { data: any; error: any; count?: number | null; status: number; statusText: string };
 type Pred = (r: Row) => boolean;
 
+// upsert에서 onConflict를 주지 않을 때 쓰는 기본 키(실제 표의 기본 키가 id가 아닌 것만)
+const UPSERT_PK: Record<string, string> = { user_hashtags: 'user_id' };
+
 // 관계 이름이 규칙(<단수>_id)과 다른 것만 적는다
 const ONE_TO_MANY_FK: Record<string, string> = {
   'lounge_posts>lounge_comments': 'post_id',
@@ -243,7 +246,7 @@ class Query implements PromiseLike<Result> {
       }
       if (this.op === 'upsert') {
         logRequest({ kind: 'upsert', name: t });
-        const keys: string[] = String(this.opts.onConflict ?? 'id').split(',').map((s: string) => s.trim());
+        const keys: string[] = String(this.opts.onConflict ?? UPSERT_PK[t] ?? 'id').split(',').map((s: string) => s.trim());
         const list = Array.isArray(this.payload) ? this.payload : [this.payload];
         const out: Row[] = [];
         for (const p of list) {

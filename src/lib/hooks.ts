@@ -68,21 +68,35 @@ export function useFeed() {
 }
 
 // ── Lounge ────────────────────────────────────────────────────────────────
-export function useLoungePosts(cat?: 'popular' | 'free' | 'love' | 'qna' | 'meet' | 'food') {
+// 전체 탭 이어 받기(12-03) — 처음 40개, '더보기'로 끝에 닿으면 40개씩 더. 40개 다음부터는 최근 2주 글까지만.
+// 서버에 더 있는지는 받은 묶음마다 따로 적어 둔다(글 배열은 좋아요 낙관적 반영이 map으로 다뤄서 표시를 붙일 수 없다)
+export const LOUNGE_FEED_BATCH = 40;
+const LOUNGE_FEED_DAYS = 14;
+const POPULAR_DAYS = 7;        // 공감순 — 이 기간 안에 쓴 글만
+const POPULAR_MIN_LIKES = 3;   // 공감순 — 공감이 이만큼 이상(커뮤니티가 커지면 이 숫자만 올린다)
+const feedMore = new Map<number, boolean>();
+export const loungeFeedHasMore = (limit: number) => feedMore.get(limit) ?? false;
+
+export function useLoungePosts(cat?: 'popular' | 'free' | 'love' | 'qna' | 'meet' | 'food', limit = LOUNGE_FEED_BATCH) {
   return useQuery<LoungePost[]>({
-    queryKey: ['lounge', cat ?? 'all'],
+    queryKey: ['lounge', cat ?? 'all', limit],
+    // 더 받는 동안 보던 글은 그대로 둔다(같은 탭일 때만 — 탭이 바뀌면 다른 탭 글이 잠깐 비치지 않게)
+    placeholderData: (prev, prevQuery) => (prevQuery?.queryKey[1] === (cat ?? 'all') ? prev : undefined),
     queryFn: async () => {
       let q = supabase.from('lounge_posts')
         .select('*, lounge_comments(count)')
         .is('lounge_comments.deleted_at', null)   // 지운 댓글은 수에서 뺀다(1027)
-        .order('created_at', { ascending: false }).limit(40);
+        .order('created_at', { ascending: false }).limit(limit);
       if (cat === 'popular') {
-        // 인기 — 서버 트리거(0100)가 좋아요+댓글 3점에 마킹, 7일 유지.
-        // 정렬은 점수(좋아요+댓글) 내림차순, 동점이면 조회수.
+        // 공감순(12-03) — 최근 7일 안에 쓴 글 중 공감 3개 이상, 공감 많은 순 · 같으면 최신.
+        // 댓글은 1:1로 주고받는 경우가 많아 세지 않는다. 서버 선정 표시(0100 popular_since · 좋아요+댓글 점수)는 더 쓰지 않는다
         q = supabase.from('lounge_posts')
           .select('*, lounge_comments(count)')
           .is('lounge_comments.deleted_at', null)
-          .gte('popular_since', new Date(Date.now() - 7 * 24 * 3600_000).toISOString())
+          .gte('created_at', new Date(Date.now() - POPULAR_DAYS * 86_400_000).toISOString())
+          .gte('likes', POPULAR_MIN_LIKES)
+          .order('likes', { ascending: false })
+          .order('created_at', { ascending: false })
           .limit(40);
       } else if (cat) {
         q = q.eq('cat', cat);
@@ -91,28 +105,39 @@ export function useLoungePosts(cat?: 'popular' | 'free' | 'love' | 'qna' | 'meet
       const [blockedIds, { data, error }] = await Promise.all([fetchBlockedIds(), q]);
       if (error) throw error;
       const blocked = new Set(blockedIds);
-      const rows = (data ?? []);
-      if (cat === 'popular') {
-        const score = (r: any) => (r.likes ?? 0) + (r.lounge_comments?.[0]?.count ?? 0);
-        rows.sort((a: any, b: any) => score(b) - score(a) || (b.views ?? 0) - (a.views ?? 0));
+      let rows = (data ?? []);
+      if (!cat) {
+        const cut = Date.now() - LOUNGE_FEED_DAYS * 86_400_000;
+        const recent = (r: any) => new Date(r.created_at).getTime() >= cut;
+        feedMore.set(limit, rows.length === limit && recent(rows[rows.length - 1]));
+        rows = rows.filter((r, i) => i < LOUNGE_FEED_BATCH || recent(r));
       }
       return rows
         .filter((r) => !blocked.has((r as any).author_id))
-        .map((r): LoungePost => ({
-          id: r.id, cat: r.cat as any, nick: r.anon_nickname, tag: '익명',
-          title: censorText(r.title).text, body: censorText(r.body).text, likes: r.likes,
-          comments: (r as any).lounge_comments?.[0]?.count ?? 0,
-          author_gender: ((r as any).author_gender ?? null) as 'M' | 'F' | null,
-          authorId: (r as any).author_id ?? undefined,
-          attachments: Array.isArray((r as any).attachments) ? (r as any).attachments : [],
-          audioUrl: (r as any).audio_url ?? null,
-          audioDuration: (r as any).audio_duration ?? null,
-          time: new Date(r.created_at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric' }),
-          createdAt: r.created_at,
-        }));
+        .map(rowToLoungePost);
     },
     staleTime: 15_000,
   });
+}
+
+// lounge_posts 한 줄(+ lounge_comments(count)) → 목록 카드 모양. 이번 주 도파민 주제 글 목록(weeklyTopic)도 같이 쓴다
+export function rowToLoungePost(r: any): LoungePost {
+  return {
+    id: r.id, cat: r.cat as any, nick: r.anon_nickname, tag: '익명',
+    title: censorText(r.title).text, body: censorText(r.body).text, likes: r.likes,
+    comments: r.lounge_comments?.[0]?.count ?? 0,
+    author_gender: (r.author_gender ?? null) as 'M' | 'F' | null,
+    authorId: r.author_id ?? undefined,
+    attachments: Array.isArray(r.attachments) ? r.attachments : [],
+    audioUrl: r.audio_url ?? null,
+    audioDuration: r.audio_duration ?? null,
+    time: new Date(r.created_at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric' }),
+    createdAt: r.created_at,
+    // 이번 주 도파민 주제 글(0198) — 고른 답 칩. 0198 전에는 열이 없어 비어 있다
+    topicChoice: r.topic_choice === 'a' || r.topic_choice === 'b' ? r.topic_choice : null,
+    topicAnswer: r.topic_answer ?? null,
+    topicWeek: r.topic_week ?? null,
+  };
 }
 
 export function useAddLoungePostMutation() {

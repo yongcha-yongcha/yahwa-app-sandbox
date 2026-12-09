@@ -10,7 +10,6 @@ import { Screen } from '../components/my/ui';
 import { myParams, type MyNav } from '../components/my/nav';
 import { PlaceButton, smallText } from '../components/place/ui';
 import { useCouponList, couponState, couponDateLine, dDay, STATE_LABEL, type CouponState, type UserCoupon } from '../components/place/coupons';
-import { fontSerif } from '../tokens';
 
 const STATES: CouponState[] = ['usable', 'used', 'expired'];
 const EMPTY: Record<CouponState, string> = { usable: '아직 받은 쿠폰이 없어요.', used: '사용 완료 쿠폰이 없어요.', expired: '기간이 지난 쿠폰이 없어요.' };
@@ -44,11 +43,11 @@ function CouponRow({ uc, store, photo, onPress }: { uc: UserCoupon; store: strin
       style={({ pressed }) => ({ marginTop: 8, paddingVertical: 14, paddingLeft: 14, paddingRight: 12, borderRadius: radius.card, borderWidth: 1, borderColor: colors.line, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: pressed ? colors.bgSoft : colors.surface })}
     >
       <View style={{ width: 48, height: 48, borderRadius: 10, overflow: 'hidden', backgroundColor: colors.muted, alignItems: 'center', justifyContent: 'center', opacity: state === 'usable' ? 1 : 0.6 }}>
-        {photo ? <SmartImg src={photo} width={200} style={{ width: '100%', height: '100%' }} contentFit="cover" /> : <Text style={{ fontFamily: fontSerif, fontSize: 15, lineHeight: 20, color: colors.sub }}>야화</Text>}
+        {photo ? <SmartImg src={photo} width={200} style={{ width: '100%', height: '100%' }} contentFit="cover" /> : <Text style={{ fontWeight: '600', fontSize: 15, lineHeight: 20, color: colors.sub }}>야화</Text>}
       </View>
       <View style={{ flex: 1, minWidth: 0 }}>
         <Text numberOfLines={1} style={{ fontSize: 12, lineHeight: 16, color: colors.mute }}>{store}</Text>
-        <Text numberOfLines={1} style={{ marginTop: 2, fontFamily: fontSerif, fontSize: 16, lineHeight: 24, color: state === 'usable' ? colors.inverseStrong : colors.sub }}>{title}</Text>
+        <Text numberOfLines={1} style={{ marginTop: 2, fontWeight: '600', fontSize: 16, lineHeight: 24, color: state === 'usable' ? colors.inverseStrong : colors.sub }}>{title}</Text>
         <Text numberOfLines={1} style={{ marginTop: 2, fontSize: 12, lineHeight: 16, color: dd?.soon ? colors.dueSoon : colors.sub, fontWeight: dd?.soon ? '600' : '400' }}>
           {dd?.soon ? `${date} · ${dd.label}` : date}
         </Text>
