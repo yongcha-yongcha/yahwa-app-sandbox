@@ -40,8 +40,13 @@ const WEIGHTS: [number, string][] = [
   [600, 'Pretendard-W690'], [650, 'Pretendard-W740'], [700, 'Pretendard-W790'], [800, 'Pretendard-W890'],
 ];
 
+// 전체 굵기 한 단계 올림(12-11 파트너 피드백 "비어 보인다") — 화면이 적은 굵기(시안 값)보다 100 굵게 그린다: 400→500 · 500→600 · 600→700 · 700→800.
+// 앱은 800보다 굵은 글꼴 파일이 없어 650 · 700 · 800이 모두 가장 굵은 글꼴(W890)로 나온다. 웹은 가변 폰트라 900까지 올라간다.
+const BOLDER = 100;
+const STEPS = [300, 400, 450, 500, 550, 600, 650, 700, 750, 800];
+
 function familyFor(weight: unknown): string {
-  const n = weight === 'bold' ? 700 : weight == null || weight === 'normal' ? 400 : parseInt(String(weight), 10) || 400;
+  const n = (weight === 'bold' ? 700 : weight == null || weight === 'normal' ? 400 : parseInt(String(weight), 10) || 400) + BOLDER;
   let best = WEIGHTS[1];
   for (const w of WEIGHTS) if (Math.abs(w[0] - n) <= Math.abs(best[0] - n)) best = w;
   return best[1];
@@ -60,7 +65,7 @@ function familyOfFlat(flat: any, parent: string | null): string | null {
   // 명조 글 안에 끼운 글자는 명조를 물려받는다(고딕으로 바꾸려면 fontFamily: 'Pretendard')
   if (parent === SERIF && !flat.fontFamily) return SERIF;
   if (flat.fontWeight != null) return familyFor(flat.fontWeight);
-  return parent ?? 'Pretendard-W490';
+  return parent ?? familyFor(400);
 }
 
 // 글자 세로 위치를 시안(크롬)과 같게(1016) — 줄 높이(lineHeight) 안에서 글자가 놓이는 자리가 플랫폼마다 다르다.
@@ -136,8 +141,25 @@ function installWeb() {
     }
     /* 명조 글 안에 끼운 글자는 명조를 물려받는다 */
     body [style*="${SERIF}"] *:not([style*="font-family"]) { font-family: inherit !important; }
+    /* 전체 굵기 한 단계 올림 — 굵기는 대부분 인라인 스타일로 들어온다(StyleSheet.create를 안 거친 스타일). 굵기를 안 적은 글자(기본 400)는 바깥 Text에만 건다(안쪽 Text는 물려받는다) */
+    [class*="css-text-"]:not([style*="font-weight"]):not([class*="r-fontWeight-"]), input:not([style*="font-weight"]):not([class*="r-fontWeight-"]), textarea:not([style*="font-weight"]):not([class*="r-fontWeight-"]) { font-weight: ${400 + BOLDER}; }
+    [style*="font-weight: normal"] { font-weight: ${400 + BOLDER} !important; }
+    [style*="font-weight: bold"] { font-weight: ${700 + BOLDER} !important; }
+    ${STEPS.map((w) => `[style*="font-weight: ${w}"] { font-weight: ${w + BOLDER} !important; }`).join('\n    ')}
   `;
   document.head.appendChild(style);
+  // StyleSheet.create로 만든 굵기는 클래스(.r-fontWeight-…) 규칙으로 들어온다 — 이미 있는 규칙과 나중에 생기는 규칙의 값을 올린다
+  const bump = (css: string) => css.replace(/^(\.r-fontWeight-[^{]*\{\s*font-weight:\s*)(\d+|bold|normal)/, (_, head, w) => head + ((w === 'bold' ? 700 : w === 'normal' ? 400 : parseInt(w, 10)) + BOLDER));
+  const insert = CSSStyleSheet.prototype.insertRule;
+  CSSStyleSheet.prototype.insertRule = function (rule: string, index?: number) { return insert.call(this, bump(rule), index); };
+  for (const sheet of Array.from(document.styleSheets)) {
+    let rules: CSSRuleList;
+    try { rules = sheet.cssRules; } catch { continue; }
+    Array.from(rules).forEach((r, i) => {
+      const next = bump(r.cssText);
+      if (next !== r.cssText) { sheet.deleteRule(i); insert.call(sheet, next, i); }
+    });
+  }
 }
 
 // 앱 — 글꼴 로딩이 끝난 뒤 한 번 호출.

@@ -22,14 +22,15 @@ const COAST = require('../../assets/renewal/discovery-coast.jpg');
 // 인연 홈 머리 — 높이 106(카드 줄이 여기서 시작). 제목 left 20 · top 12, 일정 문구 top 58, 리프 right 20 · top 10(오른쪽 구석),
 // 추천 설정 right 20 · top 52(44) — 리프 아래 · 카드 오른쪽 끝 위(카드까지 10). 일정 문구 줄 오른쪽 빈자리라 카드는 그대로(시안 home-prefs A안, 11-23)
 // 11-22 탭 제목 위 여백 30 → 12(머리 전체 18 위로, 그만큼 카드가 길어진다)
+// 12-12 "위쪽이 좁고 약해 보인다" — 머리 106 → 128: 제목 top 18 · 일정 문구 15/22 top 73(진한 회색) · 리프는 주 버튼 색 칩(34, 흰 글자) top 21 · 추천 설정 top 62(시안 home-top A안)
 function HomeHeader({ onOpenCharge, onOpenPrefs, prefsOpen, tools }: { onOpenCharge?: () => void; onOpenPrefs: () => void; prefsOpen: boolean; tools: boolean }) {
   const leaf = usePreview(previewSelectors.leafBalance);
   const leafPress = usePress(0.94);
   const filterPress = usePress(0.94);
   return (
-    <View style={{ height: 106 }}>
-      <Text accessibilityRole="header" style={[typo.tabTitle, { position: 'absolute', left: 20, top: 12 }]}>오늘의 인연</Text>
-      {tools && <Text style={{ position: 'absolute', left: 20, top: 58, fontSize: 12, lineHeight: 20, color: colors.mute }}>매일 12시 · 15시 · 18시 · 21시, 두 명씩</Text>}
+    <View style={{ height: 128 }}>
+      <Text accessibilityRole="header" style={[typo.tabTitle, { position: 'absolute', left: 20, top: 18 }]}>오늘의 인연</Text>
+      {tools && <Text style={{ position: 'absolute', left: 20, top: 73, fontSize: 15, lineHeight: 22, color: colors.sub }}>매일 12시 · 15시 · 18시 · 21시, 두 명씩</Text>}
       {!HIDE_IOS_CURRENCY && (
         <Pressable
           onPress={onOpenCharge}
@@ -37,11 +38,11 @@ function HomeHeader({ onOpenCharge, onOpenPrefs, prefsOpen, tools }: { onOpenCha
           onPressOut={leafPress.onPressOut}
           accessibilityRole="button"
           accessibilityLabel={`보유 리프 ${leaf}개 · 리프 화면 열기`}
-          style={{ position: 'absolute', right: 20, top: 10, height: 44, paddingHorizontal: 6, justifyContent: 'center' }}
+          style={{ position: 'absolute', right: 20, top: 16, height: 44, justifyContent: 'center' }}
         >
-          <Animated.View style={[{ flexDirection: 'row', alignItems: 'center', gap: 6 }, leafPress.scaleStyle]}>
-            <LeafIcon size={20} color={colors.textSecondary} />
-            <Text style={{ fontSize: 14, lineHeight: 14, fontWeight: '600', letterSpacing: -0.2, color: colors.textSecondary, fontVariant: ['tabular-nums'] }}>{leaf.toLocaleString()}</Text>
+          <Animated.View style={[{ height: 34, paddingHorizontal: 12, borderRadius: 17, backgroundColor: colors.btnPrimaryBg, flexDirection: 'row', alignItems: 'center', gap: 6 }, leafPress.scaleStyle]}>
+            <LeafIcon size={18} color={colors.btnPrimaryFg} />
+            <Text style={{ fontSize: 14, lineHeight: 14, fontWeight: '600', letterSpacing: -0.2, color: colors.btnPrimaryFg, fontVariant: ['tabular-nums'] }}>{leaf.toLocaleString()}</Text>
           </Animated.View>
         </Pressable>
       )}
@@ -53,7 +54,7 @@ function HomeHeader({ onOpenCharge, onOpenPrefs, prefsOpen, tools }: { onOpenCha
           accessibilityRole="button"
           accessibilityLabel="인연 추천 설정"
           accessibilityState={{ expanded: prefsOpen }}
-          style={{ position: 'absolute', right: 20, top: 52, width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: prefsOpen ? colors.muted : 'transparent' }}
+          style={{ position: 'absolute', right: 14, top: 62, width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: prefsOpen ? colors.muted : 'transparent' }}
         >
           <Animated.View style={filterPress.scaleStyle}><MyLine name="slider" size={22} color={colors.textSecondary} /></Animated.View>
         </Pressable>

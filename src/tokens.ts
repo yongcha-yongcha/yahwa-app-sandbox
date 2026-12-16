@@ -79,8 +79,11 @@ export const colors = {
   goldSoft: palette.gold[100],
   goldInk: palette.gold[700],
   kakao: palette.kakao,
-  ringFill: S[300],       // 마이페이지 소개 채움 링·% 알약 바탕
-  ringInk: S[900],        // % 알약 글자
+  // 마이페이지 소개 채움 링·% 알약(12-11) — 60% 이상 초록, 미만 빨강. 알약 글자는 흰색(inverse)
+  ringFill: '#2F9E82',
+  ringTrack: '#DDF2EA',
+  ringLowFill: palette.red[500],
+  ringLowTrack: palette.rose[100],
   activityDot: '#26C6A0', // 공개 중 점(시안 --color-fg-activity-dot)
   positive: '#2E9E6B',    // 인연 공개 '공개 중' 점(시안 .ip-dot = --color-fg-positive)
   mintSoft: '#DFFBF3',    // 편지 소식 아이콘 원 바탕(시안 .nt-ico.is-lt = --mint-50)

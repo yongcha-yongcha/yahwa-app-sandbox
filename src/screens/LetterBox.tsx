@@ -19,15 +19,16 @@ export function LetterBox() {
   useOnScreenInactive(() => setInfoOpen(false));
   const open = useCallback((l: LetterRow) => appNav({ kind: 'letterDetail', letterId: l.id }), []);
   const header = (
-    <View>
-      <TabTitle title="편지함" subtitle="첫 편지에서 이어지는 우리 이야기" />
-      {/* 편지 보관 안내 — 부제목 줄 오른쪽 정보 아이콘(터치 44 · 선 20) */}
-      {!!myUid && (
+    <TabTitle
+      title="편지함"
+      style={{ paddingBottom: 8 }}
+      // 편지 보관 안내 — 제목 줄 오른쪽 정보 아이콘(터치 44 · 선 20 · 화면 오른쪽에서 20). 12-12 부제목 삭제로 부제목 줄에서 올라옴
+      right={!!myUid && (
         <Pressable
           onPress={() => setInfoOpen(true)}
           accessibilityRole="button"
           accessibilityLabel="편지 보관 안내"
-          style={({ pressed }) => ({ position: 'absolute', right: 8, top: 67.6, width: 44, height: 44, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}
+          style={({ pressed }) => ({ marginRight: -12, width: 44, height: 44, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}
         >
           <Svg width={20} height={20} viewBox="0 0 24 24" fill="none" stroke={colors.mute} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round">
             <Circle cx={12} cy={12} r={9} />
@@ -35,7 +36,7 @@ export function LetterBox() {
           </Svg>
         </Pressable>
       )}
-    </View>
+    />
   );
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>

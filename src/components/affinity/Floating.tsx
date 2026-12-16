@@ -5,7 +5,7 @@
 // 호감을 처음 보낼 때 하트가 톡 튀어 올랐다 내려앉으며 채워진다(like-pop.js). 그 위에 화면 전체 완료 모션(ActionFeedback)이 겹친다.
 import React, { useEffect, useReducer, useRef } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
-import { colors, ease, shadow } from '../../tokens';
+import { colors, ease, palette, shadow } from '../../tokens';
 import { NATIVE, reduceMotion, usePress } from '../../ui';
 import { RIcons } from './icons';
 
@@ -81,7 +81,7 @@ export function HeartFab({ state, disabled, onPress, popOnSend = true }: { state
         {/* 상대가 먼저 보낸 호감 */}
         {state === 'incoming' && (
           <View pointerEvents="none" style={{ position: 'absolute', right: -2, top: -2, width: 20, height: 20, borderRadius: 10, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', boxShadow: '0px 2px 6px rgba(39,48,55,0.16)' }}>
-            <RIcons.heartFill size={12} color={colors.love} />
+            <RIcons.heartFill size={12} color={palette.red[400]} />
           </View>
         )}
       </Animated.View>

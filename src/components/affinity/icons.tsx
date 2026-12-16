@@ -2,7 +2,7 @@
 // 시안 사이트(F·x·S 컴포넌트) path를 그대로 옮겼다. 시스템 적용 모드의 선 굵기는 1.4.
 // 공용 icons.tsx와 모양이 다른 것(더보기 가로 점, 자물쇠, 안내, 신고 깃발, 사람, 다음)만 여기 둔다.
 import React from 'react';
-import Svg, { Path, Circle, Rect } from 'react-native-svg';
+import Svg, { G, Path, Circle, Rect } from 'react-native-svg';
 
 type P = { size?: number; color: string; stroke?: number };
 
@@ -120,8 +120,6 @@ export const RIcons = {
   sun: svgLine(24, 'M16.8 12.1a4.8 4.8 0 1 1-9.6-.2 4.8 4.8 0 0 1 9.6.2ZM12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6 19 19M5 19l1.4-1.4M17.6 6.4 19 5', 1.35),
   heartLine: svgLine(32, HEART32_LINE, 2),
   heartFill: svgFill(HEART32_FILL, '0 0 32 32'),
-  // 알약 · 완료 모션용 하트(viewBox 24)
-  heart24: svgFill(HEART24),
   envelope: svgLine(24, ENVELOPE_HAND, 1.5),
   check: svgLine(24, 'M5 12.5l4.5 4.5L19 7.5', 2),
   lock: svgLine(24, 'M6 11h12v9H6z M8.5 11V8a3.5 3.5 0 0 1 7 0v3', 1.8),
@@ -142,11 +140,29 @@ export const RIcons = {
 };
 
 // 겹친 하트(서로 호감 · 서로 연결됨 알약) — 22×18
-export function TwoHearts({ color, width = 22 }: { color: string; width?: number }) {
+// 윤기 있는 하트(12-12 시안 D · 윤기 A) — 인연 홈 '호감 보냄 · 받음'. 윤기 선은 왼쪽 둥근 테두리(중심 9,10 · 반지름 4)와 같은 중심의 호(반지름 2.5)
+export function HeartShine({ size = 24, color }: { size?: number; color: string }) {
   return (
-    <Svg width={width} height={(width * 24) / 28} viewBox="0 0 28 24" fill={color}>
-      <Path d="M10 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0117 10c0 5.6-7 10-7 10z" opacity={0.95} />
-      <Path d="M18 20s-7-4.4-7-10a4 4 0 017-2.6A4 4 0 0125 10c0 5.6-7 10-7 10z" opacity={0.6} />
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Path d={HEART24} fill={color} />
+      <Path d="M6.50 9.91A2.5 2.5 0 0 1 8.06 7.68" fill="none" stroke="#FFFFFF" strokeWidth={1.3} strokeLinecap="round" />
+    </Svg>
+  );
+}
+// 서로 기울여 맞댄 두 하트(12-14 시안 C · 옅은 윤기) — 인연 홈 '서로 호감 · 서로 연결됨'.
+// bg: 버튼 바탕색(앞 하트 둘레를 이 색으로 띄워 겹침을 나눈다) · shine: 윤기 선 색. 뒤 하트 왼쪽은 가려져서 윤기를 오른쪽에 둔다
+export function TwoHearts({ color, bg, shine, width = 22 }: { color: string; bg: string; shine: string; width?: number }) {
+  return (
+    <Svg width={width} height={(width * 24) / 28} viewBox="0 0 28 24" fill="none">
+      <G transform="translate(7 0) rotate(13 12 13)">
+        <Path d={HEART24} fill={color} />
+        <Path d="M17.50 9.91A2.5 2.5 0 0 0 15.94 7.68" stroke={shine} strokeWidth={1.3} strokeLinecap="round" />
+      </G>
+      <G transform="translate(-1 0) rotate(-13 12 13)">
+        <Path d={HEART24} fill={bg} stroke={bg} strokeWidth={2.6} strokeLinejoin="round" />
+        <Path d={HEART24} fill={color} />
+        <Path d="M6.50 9.91A2.5 2.5 0 0 1 8.06 7.68" stroke={shine} strokeWidth={1.3} strokeLinecap="round" />
+      </G>
     </Svg>
   );
 }
@@ -156,6 +172,23 @@ export function EnvelopePill({ color, size = 18 }: { color: string; size?: numbe
     <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={1.8} strokeLinejoin="round">
       <Rect x={3.5} y={5.5} width={17} height={13} rx={2} />
       <Path d="M4 7l8 6 8-6" />
+    </Svg>
+  );
+}
+// 채운 종이비행기 · 채운 봉투(12-14 시안 C) — 인연 홈 '편지 보냄 · 편지 받음'. 흰 선은 접힌 자리
+export function LetterSentFill({ color, size = 24 }: { color: string; size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Path d="M20.6 3.6c.5-.2 1 .3.8.8l-5.9 15.2c-.2.6-1 .6-1.3.1l-3-5.9-5.9-3c-.5-.3-.5-1.1.1-1.3z" fill={color} />
+      <Path d="M11.4 13.6l4.3-4.3" stroke="#FFFFFF" strokeWidth={1.5} strokeLinecap="round" />
+    </Svg>
+  );
+}
+export function LetterInFill({ color, size = 24 }: { color: string; size?: number }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none">
+      <Rect x={3} y={5.5} width={18} height={13.5} rx={2.8} fill={color} />
+      <Path d="M5.2 8.6l6.8 4.9 6.8-4.9" stroke="#FFFFFF" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
     </Svg>
   );
 }

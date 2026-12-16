@@ -15,7 +15,7 @@ import { SwipeTabs } from '../components/SwipeTabs';
 import { thumbUrl } from '../lib/img';
 import { FitImage } from '../components/community/FitImage';
 import { colors, layout, palette, type as typo } from '../tokens';
-import { BreathingDots, Dot, NATIVE, T, Tag, TopTabs, reduceMotion, usePress, useTabBarClearance, useToastAnchor } from '../ui';
+import { BreathingDots, Dot, T, Tag, TopTabs, usePress, useTabBarClearance, useToastAnchor } from '../ui';
 import { CommunityAvatar } from '../components/CommunityAvatar';
 import { LOUNGE_FEED_BATCH, loungeFeedHasMore, useLoungePosts, useMyLikedLoungePosts, useToggleLoungeLikeMutation, useServerNotifs, useDeleteLoungePostMutation } from '../lib/hooks';
 import type { LoungePost } from '../data/mock';
@@ -67,12 +67,11 @@ export function postBody(p: { title: string; body: string }): string {
 
 
 
-// 머리 치수(화면 맨 위 y=0): 스크롤 영역은 y=10부터 · 큰 머리 105(y10~115) · 탭 줄 41(y115~156) · 탭이 멈추는 자리 y=62
-// 11-22 탭 제목 위 여백 30 → 12(28 → 10, 제목 안쪽 2 포함). 멈춤 거리 STICK은 스크롤 영역 기준이라 그대로
+// 머리 치수(화면 맨 위 y=0): 스크롤 영역은 y=10부터 · 머리 50(y10~60: 제목 안쪽 2 + 40 + 아래 8) · 탭 줄 41(y60~101). 12-12 부제목 삭제로 105 → 50, 접히는 머리 · 작은 머리 없앰
+// 11-22 탭 제목 위 여백 30 → 12(28 → 10, 제목 안쪽 2 포함)
 const TOP = 10;
-const HEAD_H = 105;
+const HEAD_H = 50;
 const TABS_H = 41;
-const STICK = 53;      // 탭 줄이 멈출 때까지 올라가는 거리(133 − 80)
 const PAGE = 10;       // 처음 10개 + 더보기 10개씩
 
 export function Lounge({
@@ -169,25 +168,8 @@ export function Lounge({
   const listKey = `lounge-list-${filter}`;
   const restore = useMemo(() => listRestore(listKey), [listKey]);
 
-  // 고정 탭 + 작은 머리 — 머리 묶음(큰 머리 + 탭 줄)을 스크롤만큼 위로 밀다가 53에서 멈춘다(transform, 네이티브 드라이버).
-  // 작은 머리는 그 지점을 넘을 때만 160ms로 켜고 끈다(스크롤마다 setState 하지 않는다).
-  const scrollY = useRef(new Animated.Value(0)).current;
-  const mini = useRef(new Animated.Value(0)).current;
-  const stuck = useRef(false);
-  const [miniOn, setMiniOn] = useState(false);  // 작은 머리의 버튼을 누를 수 있는지(넘는 순간에만 바뀐다)
-  const setStuck = useCallback((on: boolean) => {
-    if (stuck.current === on) return;
-    stuck.current = on;
-    setMiniOn(on);
-    Animated.timing(mini, { toValue: on ? 1 : 0, duration: reduceMotion() ? 0 : 160, useNativeDriver: NATIVE }).start();
-  }, [mini]);
-  const onScroll = useMemo(() => Animated.event(
-    [{ nativeEvent: { contentOffset: { y: scrollY } } }],
-    { useNativeDriver: NATIVE, listener: (e: any) => { const y = e.nativeEvent.contentOffset.y; saveScroll(listKey, y); setStuck(y >= STICK); } },
-  ), [scrollY, listKey, setStuck]);
-  // 탭을 바꾸면 새 목록은 맨 위(또는 기억해 둔 자리)에서 시작한다 — 머리도 그 자리로
-  useEffect(() => { scrollY.setValue(0); setStuck(false); }, [filter, scrollY, setStuck]);
-  const headY = scrollY.interpolate({ inputRange: [0, STICK], outputRange: [0, -STICK], extrapolate: 'clamp' });
+  // 머리 묶음(제목 + 탭 줄)은 고정 — 부제목을 지워 머리가 작은 머리(52)보다 낮아져서 접을 필요가 없다(12-12)
+  const onScroll = useCallback((e: any) => saveScroll(listKey, e.nativeEvent.contentOffset.y), [listKey]);
 
   const pad = useTabBarClearance();
   const fabBottom = useTabBarClearance(24);  // 하단 메뉴 윗선보다 24 위
@@ -268,22 +250,16 @@ export function Lounge({
           />
         </SwipeTabs>
 
-        {/* 머리 묶음 — 목록 위에 겹쳐 두고 스크롤만큼 민다 */}
-        <Animated.View style={{ position: 'absolute', left: 0, right: 0, top: 0, backgroundColor: colors.bg, transform: [{ translateY: headY }] }}>
+        {/* 머리 묶음 — 목록 위에 겹쳐 고정 */}
+        <View style={{ position: 'absolute', left: 0, right: 0, top: 0, backgroundColor: colors.bg }}>
           <View style={{ height: HEAD_H, paddingHorizontal: layout.gutter, flexDirection: 'row', justifyContent: 'space-between' }}>
             <View style={{ paddingTop: 2 }}>
               <Text accessibilityRole="header" style={typo.tabTitle}>익명 이야기</Text>
-              <Text style={[typo.subtitle, { marginTop: 10, letterSpacing: -0.15 }]}>편하게 나누는, 우리의 일상</Text>
             </View>
             {tools}
           </View>
           <TopTabs line height={TABS_H} items={FILTERS.map((f) => ({ key: f.k, label: f.l }))} value={filter} onChange={pick} />
-        </Animated.View>
-        {/* 작은 머리(.cm-mini) — 탭 줄이 멈춘 뒤 그 위 52: 명조 20 + 책 · 종(오른쪽 여백 10). 흐림 없이 불투명 흰색 */}
-        <Animated.View pointerEvents={miniOn ? 'auto' : 'none'} style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 52, paddingTop: 8, paddingLeft: layout.gutter, paddingRight: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: colors.bg, opacity: mini }}>
-          <Text style={{ fontWeight: '600', fontSize: 20, lineHeight: 26, color: colors.text }}>익명 이야기</Text>
-          {tools}
-        </Animated.View>
+        </View>
       </View>
 
       {/* 글쓰기(.po-compose) — 주 버튼 알약 "＋ 글쓰기"(높이 44 · 모서리 24 · 좌우 18 · 14 600 흰색) · 오른쪽 20 · 하단 메뉴보다 24 위 */}

@@ -161,7 +161,7 @@ export function LetterDetail({ letterId, onBack, onOpenProfile, onReply }: {
               ]}
             >
               <Text style={{ fontSize: 13, lineHeight: 13, fontWeight: '500', color: colors.mute }}>{x.me ? name : myName}님에게</Text>
-              {x.first && marks.length > 0 && <MarkQuotes compact marks={marks} who={x.me ? `${name}님` : '당신'} />}
+              {x.first && marks.length > 0 && <MarkQuotes compact marks={marks} />}
               <Ruled lh={28} minLines={1}>
                 <Text selectable allowFontScaling={false} style={[keepAll, { fontSize: 15, lineHeight: 28, color: colors.text }]}>{x.body}</Text>
               </Ruled>
@@ -208,7 +208,7 @@ export function LetterDetail({ letterId, onBack, onOpenProfile, onReply }: {
           body={letter.body}
           date={letterDate(letter.created_at)}
           sign={out ? `${myName} 드림` : `${name} 드림`}
-          top={marks.length ? <MarkQuotes marks={marks} who={out ? `${name}님` : '당신'} from={out ? undefined : name} /> : undefined}
+          top={marks.length ? <MarkQuotes marks={marks} from={out ? undefined : name} /> : undefined}
         />
 
         {out ? (

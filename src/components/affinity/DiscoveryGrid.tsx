@@ -15,7 +15,7 @@ import { Button, Icon, NATIVE, reduceMotion, usePress } from '../../ui';
 import { thumbUrl } from '../../lib/img';
 import { kstHour } from '../../lib/deck';
 import { ProfilePhoto } from './ProfilePhoto';
-import { CertBadge, EnvelopePill, RIcons, TwoHearts } from './icons';
+import { CertBadge, HeartShine, LetterInFill, LetterSentFill, RIcons, TwoHearts } from './icons';
 import { FactIcon } from '../entry/art';
 import { BalanceCard } from './balance/BalanceCard';
 import { BalanceTip } from './balance/BalanceTip';
@@ -560,34 +560,38 @@ function GoneCardView({ busy, onReplace, onFocus }: { busy: boolean; onReplace: 
   return onFocus ? <Pressable onPress={onFocus} accessibilityLabel="다시 소개받기 카드로 이동" style={{ flex: 1 }}><View pointerEvents="none" style={{ flex: 1 }}>{body}</View></Pressable> : body;
 }
 
-// ── 아래 버튼 줄 ──
-type PillDef = { key: string; label: string; tone: 'white' | 'rose'; icon?: (color: string) => React.ReactNode; right?: boolean; onPress: () => void; a11y: string };
+// ── 아래 버튼 줄 ── 아이콘은 글자(15) 높이에 맞춘다: 하트 칸 24(그림 폭 14) · 두 하트 28 · 체크 · 봉투 20 (12-12 "하트가 작다" 피드백)
+// 하트 그림은 칸 중심보다 아래에 있고 끝이 뾰족해 글자 밑선 아래로 내려와 보인다 — 1 올려 맞춘다(12-12)
+const HEART_UP = { transform: [{ translateY: -1 }] };
+type PillDef = { key: string; label: string; tone: 'white' | 'rose' | 'blue'; icon?: (color: string) => React.ReactNode; right?: boolean; onPress: () => void; a11y: string };
 function pillsFor(p: DiscoveryPerson, onProfile: (id: string) => void, onLetter: (id: string) => void): PillDef[] {
   const r = p.relation;
   const profile = () => onProfile(p.id);
   if (r.letter === 'connected') {
-    return [{ key: 'conn', label: '서로 연결됨 · 편지함에서 이어가기', tone: 'rose', icon: (c) => <TwoHearts color={c} />, onPress: () => (r.letterId ? onLetter(r.letterId) : profile()), a11y: `${p.name} 님, 서로 연결됨, 편지함에서 이어가기` }];
+    return [{ key: 'conn', label: '서로 연결됨 · 편지함에서 이어가기', tone: 'rose', icon: (c) => <View style={HEART_UP}><TwoHearts color={c} bg={palette.red[500]} shine={palette.red[300]} width={28} /></View>, onPress: () => (r.letterId ? onLetter(r.letterId) : profile()), a11y: `${p.name} 님, 서로 연결됨, 편지함에서 이어가기` }];
   }
   const out: PillDef[] = [];
-  if (r.like === 'mutual') out.push({ key: 'mutual', label: '서로 호감', tone: 'rose', icon: (c) => <TwoHearts color={c} />, onPress: profile, a11y: `${p.name} 님, 서로 호감, 프로필 보기` });
-  else if (r.like === 'sent') out.push({ key: 'like-sent', label: '호감 보냄', tone: 'white', icon: () => <RIcons.heart24 size={18} color={colors.love} />, onPress: profile, a11y: `${p.name} 님, 호감 보냄, 프로필 보기` });
-  else if (r.like === 'received') out.push({ key: 'like-in', label: '호감 받음', tone: 'white', icon: () => <RIcons.heart24 size={18} color={colors.love} />, onPress: profile, a11y: `${p.name} 님, 호감 받음, 프로필 보기` });
-  if (r.letter === 'sent') out.push({ key: 'letter-sent', label: '편지 보냄', tone: 'white', icon: (c) => <RIcons.check size={18} color={c} />, onPress: profile, a11y: `${p.name} 님, 편지 보냄, 프로필 보기` });
-  else if (r.letter === 'received') out.push({ key: 'letter-in', label: '편지 받음', tone: 'white', icon: (c) => <EnvelopePill color={c} />, onPress: () => (r.letterId ? onLetter(r.letterId) : profile()), a11y: `${p.name} 님, 편지 받음, 편지 열기` });
-  if (!out.length) out.push({ key: 'profile', label: '프로필 보기', tone: 'white', icon: (c) => <Icon name="chevron-right" size={18} color={c} />, right: true, onPress: profile, a11y: `${p.name} 님 프로필 보기` });
+  if (r.like === 'mutual') out.push({ key: 'mutual', label: '서로 호감', tone: 'rose', icon: (c) => <View style={HEART_UP}><TwoHearts color={c} bg={palette.red[500]} shine={palette.red[300]} width={28} /></View>, onPress: profile, a11y: `${p.name} 님, 서로 호감, 프로필 보기` });
+  else if (r.like === 'sent') out.push({ key: 'like-sent', label: '호감 보냄', tone: 'white', icon: () => <View style={HEART_UP}><HeartShine size={26} color={palette.red[400]} /></View>, onPress: profile, a11y: `${p.name} 님, 호감 보냄, 프로필 보기` });
+  else if (r.like === 'received') out.push({ key: 'like-in', label: '호감 받음', tone: 'white', icon: () => <View style={HEART_UP}><HeartShine size={26} color={palette.red[400]} /></View>, onPress: profile, a11y: `${p.name} 님, 호감 받음, 프로필 보기` });
+  if (r.letter === 'sent') out.push({ key: 'letter-sent', label: '편지 보냄', tone: 'white', icon: () => <LetterSentFill color={palette.red[400]} />, onPress: profile, a11y: `${p.name} 님, 편지 보냄, 프로필 보기` });
+  else if (r.letter === 'received') out.push({ key: 'letter-in', label: '편지 받음', tone: 'white', icon: () => <LetterInFill color={palette.red[400]} />, onPress: () => (r.letterId ? onLetter(r.letterId) : profile()), a11y: `${p.name} 님, 편지 받음, 편지 열기` });
+  if (!out.length) out.push({ key: 'profile', label: '프로필 보기', tone: 'blue', icon: (c) => <Icon name="chevron-right" size={18} color={c} />, right: true, onPress: profile, a11y: `${p.name} 님 프로필 보기` });
   return out;
 }
 
 function Pill({ d }: { d: PillDef }) {
   const press = usePress(0.97);
   const rose = d.tone === 'rose';
-  const fg = rose ? colors.inverse : colors.btnSecondaryFg;
+  const blue = d.tone === 'blue';   // '프로필 보기' — 주 버튼 색 채움(12-12)
+  const fill = rose || blue;
+  const fg = fill ? colors.inverse : colors.btnSecondaryFg;
   const icon = d.icon?.(fg);
   return (
     <Pressable onPress={d.onPress} onPressIn={press.onPressIn} onPressOut={press.onPressOut} accessibilityRole="button" accessibilityLabel={d.a11y} style={{ flex: 1 }}>
-      <Animated.View style={[{ height: 52, borderRadius: 12, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, overflow: 'hidden', backgroundColor: rose ? colors.loveStrong : colors.surface }, press.scaleStyle]}>
-        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: rose ? palette.rose[700] : colors.bgSoft, opacity: press.p }]} />
-        {!rose && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: 12, borderWidth: 1, borderColor: colors.lineControl }]} />}
+      <Animated.View style={[{ height: 52, borderRadius: 12, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, overflow: 'hidden', backgroundColor: rose ? palette.red[500] : blue ? colors.btnPrimaryBg : colors.surface }, press.scaleStyle]}>
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: rose ? palette.red[600] : blue ? colors.btnPrimaryPress : colors.bgSoft, opacity: press.p }]} />
+        {!fill && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: 12, borderWidth: 1, borderColor: colors.lineControl }]} />}
         {!d.right && icon}
         <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 15, lineHeight: 21, fontWeight: '600', color: fg }}>{d.label}</Text>
         {d.right && icon}

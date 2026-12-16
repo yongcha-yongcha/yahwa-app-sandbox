@@ -1,9 +1,9 @@
 // 야화 — 편지 '마음이 간 곳'(시안 letter-attach B-2안 · 서버 0190, 2026-11-24)
 // 편지를 쓸 때 받는 사람 프로필에서 마음이 간 문장 · 사진을 두 곳까지 골라 편지지 맨 위에 붙인다.
-// · MarkPickRow: 편지 쓰기 위쪽 회색 버튼 한 줄(0곳 '고르기' → 1곳 '하나 더 고르기 1/2' → 2곳 '바꾸기') + 사용법(?) 버튼
+// · MarkPickRow: 편지 쓰기 위쪽 회색 버튼 한 줄(0곳 '고르기' → 1곳 '바꾸기 1/2' → 2곳 '바꾸기') + 사용법(?) 버튼
 // · MarkGuide: 처음 한 번(기기 기억) · ? 버튼으로 다시 — 글 예시 · 사진 예시 + 이점 세 줄
 // · MarkSheet: 프로필과 같은 순서(대표 사진 → 이야기 · 사진 번갈아)로 읽다가 문장 · 사진을 눌러 고른다. 세 번째는 안내만
-// · MarkQuotes: 편지지 안(보내는 쪽 · 받는 쪽) — 고른 문장(밑줄 띠) · 사진(96 + 파란 줄) · 태그(진한 칩) + 출처 한 줄
+// · MarkQuotes: 편지지 안(보내는 쪽 · 받는 쪽) — 고른 문장(밑줄 띠) · 사진(96 + 파란 테두리) · 태그(진한 칩)
 // 해시태그(0200, 12-03): 받는 사람이 고른 태그도 한 곳으로 고를 수 있다 — 대표 사진 다음 줄, 고르면 진한 회색 칩(시안 hashtag-mark-pick-1203)
 // 고른 곳은 그 순간의 사본으로 보낸다(서버가 받는 사람의 실제 프로필에 있는 것만 받는다).
 import React, { useEffect, useMemo, useRef, useState } from 'react';
@@ -59,13 +59,13 @@ export function MarkPickRow({ name, count, onOpen, onHelp }: { name: string; cou
   const press = usePress(0.98);
   const helpPress = usePress(0.96);
   const slim = count > 0;
-  const label = count === 0 ? `${name}님 프로필에서 마음이 간 곳 고르기` : count < MAX_MARKS ? '마음이 간 곳 하나 더 고르기' : '마음이 간 곳 바꾸기';
+  const label = count === 0 ? `${name}님 프로필에서 마음이 간 곳 고르기` : '마음이 간 곳 바꾸기';
   return (
     <View style={{ flexDirection: 'row', gap: 8, marginBottom: 12 }}>
       <Pressable onPress={onOpen} onPressIn={press.onPressIn} onPressOut={press.onPressOut} accessibilityRole="button" accessibilityLabel={count > 0 && count < MAX_MARKS ? `${label}, ${count}/${MAX_MARKS}` : label} style={{ flex: 1, minWidth: 0 }}>
         <Animated.View style={[{ height: slim ? 44 : 48, borderRadius: radius.field, backgroundColor: colors.bgSoft, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, overflow: 'hidden' }, press.scaleStyle]}>
           <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: colors.muted, opacity: press.p }]} />
-          <Icon name="pencil" size={18} color={colors.textSecondary} />
+          <Icon name="pin" size={18} color={colors.textSecondary} />
           <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 14, lineHeight: 20, fontWeight: slim ? '500' : '600', color: colors.textSecondary }}>{label}</Text>
           {count > 0 && count < MAX_MARKS && <Text style={{ fontSize: 14, lineHeight: 20, fontWeight: '500', color: colors.mute, fontVariant: ['tabular-nums'] }}>{count}/{MAX_MARKS}</Text>}
         </Animated.View>
@@ -102,7 +102,7 @@ export function MarkGuide({ open, name, onClose, onGo }: { open: boolean; name: 
   if (!open) return null;
   const still = reduceMotion();
   const benefits: [React.ComponentProps<typeof Icon>['name'], string, string][] = [
-    ['pencil', '첫 문장이 쉬워져요', '고른 곳에서 바로 이야기를 시작해요.'],
+    ['pin', '첫 문장이 쉬워져요', '고른 곳에서 바로 이야기를 시작해요.'],
     ['star', '마음이 또렷하게 전해져요', '어디가 좋았는지 정확히 보여 줘요.'],
     ['check', '답장이 편해져요', '자기 이야기라 이어서 답하기 쉬워요.'],
   ];
@@ -119,9 +119,9 @@ export function MarkGuide({ open, name, onClose, onGo }: { open: boolean; name: 
               <Text style={[keepAll, { marginTop: 10, fontFamily: fontSerif, fontSize: 12, lineHeight: 22, color: colors.text }]}>저도 주말 아침을 좋아해요.</Text>
             </GuideColumn>
             <GuideColumn label="사진 예시" name={name}>
-              <View style={{ marginTop: 6, width: 56 }}>
-                <Image source={GUIDE_PHOTO} contentFit="cover" contentPosition="top" style={{ width: 56, height: 56, borderRadius: 8, backgroundColor: colors.muted }} />
-                <View style={{ marginTop: 3, height: 3, borderRadius: 2, backgroundColor: colors.btnPrimaryBg }} />
+              <View style={{ marginTop: 6, width: 56, height: 56, borderRadius: 8, overflow: 'hidden', backgroundColor: colors.muted }}>
+                <Image source={GUIDE_PHOTO} contentFit="cover" contentPosition="top" style={{ width: 56, height: 56 }} />
+                <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderRadius: 8, borderWidth: 2, borderColor: colors.btnPrimaryBg }} />
               </View>
               <Text style={[keepAll, { marginTop: 8, fontFamily: fontSerif, fontSize: 12, lineHeight: 22, color: colors.text }]}>웃는 모습이 편안해 보여요.</Text>
             </GuideColumn>
@@ -201,7 +201,7 @@ export function MarkSheet({ open, source, initial, onClose, onApply }: {
   }
   const on = (key: string) => picks.some((x) => x.key === key);
   const first = picks[0]?.mark;
-  const cta = picks.length === MAX_MARKS ? '두 곳에 답하기' : !first ? '마음이 간 곳을 눌러 주세요' : first.t === 'line' ? '이 문장에 답하기' : first.t === 'tag' ? '이 태그에 답하기' : '이 사진에 답하기';
+  const cta = picks.length === MAX_MARKS ? '두 곳에 답하기' : !first ? (initial.length ? '마음이 간 곳 없이 쓰기' : '마음이 간 곳을 눌러 주세요') : first.t === 'line' ? '이 문장에 답하기' : first.t === 'tag' ? '이 태그에 답하기' : '이 사진에 답하기';
   const hasTags = blocks.some((b) => b.kind === 'tags');
   const photoW = Math.min(200, winW - 40);
 
@@ -260,28 +260,23 @@ export function MarkSheet({ open, source, initial, onClose, onApply }: {
               <Text style={{ fontWeight: '600', color: colors.text }}>{picks.length}</Text> / {MAX_MARKS}
             </Text>
           </View>
-          <Button size="dock" label={cta} disabled={!picks.length} onPress={() => onApply(picks.map((p) => p.mark))} />
+          <Button size="dock" label={cta} disabled={!picks.length && !initial.length} onPress={() => onApply(picks.map((p) => p.mark))} />
         </View>
       </View>
     </BottomSheet>
   );
 }
 
-// 시트 안 사진 — 프로필과 같은 자리 · 폭 200(대표 사진은 350:400). 고르면 진회색 2px 테두리 + 아래 파란 줄
+// 시트 안 사진 — 프로필과 같은 자리 · 폭 200(대표 사진은 350:400). 고르면 파란 3px 테두리(12-14 파트너 피드백 · 시안 mark-feedback-1214)
 function PickPhoto({ url, n, width, main, on, onPress }: { url: string; n: number; width: number; main: boolean; on: boolean; onPress: () => void }) {
   const h = main ? Math.round(width * 400 / 350) : width;
   const r = main ? 12 : 10;
-  const bar = useRef(new Animated.Value(on ? 1 : 0)).current;
-  useEffect(() => {
-    Animated.timing(bar, { toValue: on ? 1 : 0, duration: reduceMotion() ? 0 : 260, easing: ease.out, useNativeDriver: NATIVE }).start();
-  }, [on, bar]);
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${ORD[n] ?? `${n + 1}번째`} 사진`} style={{ width, paddingBottom: 8 }}>
+    <Pressable onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${ORD[n] ?? `${n + 1}번째`} 사진`} style={{ width }}>
       <View style={{ width, height: h, borderRadius: r, overflow: 'hidden', backgroundColor: colors.muted }}>
         <ProfilePhoto src={url} width={width} height={h} radius={r} thumbWidth={480} />
-        {on && <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderRadius: r, borderWidth: 2, borderColor: colors.inverseStrong }} />}
+        {on && <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderRadius: r, borderWidth: 3, borderColor: colors.btnPrimaryBg }} />}
       </View>
-      <Animated.View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 3, borderRadius: 2, backgroundColor: colors.btnPrimaryBg, transform: [{ translateX: bar.interpolate({ inputRange: [0, 1], outputRange: [-width / 2, 0] }) }, { scaleX: bar }] }} />
     </Pressable>
   );
 }
@@ -308,9 +303,9 @@ function PickChip({ mark, onRemove }: { mark: LetterMark; onRemove: () => void }
 }
 
 // ── 편지지 안 붙인 곳 ─────────────────────────────────────────────────────
-//  who: 출처 주인('봄비님' · '당신'), from: 받는 쪽 머리 줄('하루' → '하루님이 마음이 간 곳'), onDetach: 보내는 쪽 떼기
-export function MarkQuotes({ marks, who, from, onDetach, compact }: {
-  marks: LetterMark[]; who: string; from?: string; onDetach?: (i: number) => void; compact?: boolean;
+//  from: 받는 쪽 머리 줄('하루' → '하루님이 마음이 간 곳'). 출처 줄 · 떼기는 없다(12-14 · 빼기는 고르기 시트에서)
+export function MarkQuotes({ marks, from, compact }: {
+  marks: LetterMark[]; from?: string; compact?: boolean;
 }) {
   if (!marks.length) return null;
   const size = compact ? 72 : 96;
@@ -326,24 +321,11 @@ export function MarkQuotes({ marks, who, from, onDetach, compact }: {
           ) : m.t === 'tag' ? (
             <View style={{ alignSelf: 'flex-start' }}><TagChip tag={m.tag} on /></View>
           ) : (
-            <View style={{ width: size, paddingBottom: 8 }}>
-              <View style={{ width: size, height: size, borderRadius: 10, overflow: 'hidden', backgroundColor: colors.muted }}>
-                <ProfilePhoto src={m.url} width={size} height={size} radius={10} thumbWidth={320} />
-              </View>
-              <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 3, borderRadius: 2, backgroundColor: colors.btnPrimaryBg }} />
+            <View accessibilityLabel={`${ORD[m.n] ?? `${m.n + 1}번째`} 사진`} style={{ width: size, height: size, borderRadius: 10, overflow: 'hidden', backgroundColor: colors.muted }}>
+              <ProfilePhoto src={m.url} width={size} height={size} radius={10} thumbWidth={320} />
+              <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderRadius: 10, borderWidth: 3, borderColor: colors.btnPrimaryBg }} />
             </View>
           )}
-          <View style={{ marginTop: m.t === 'photo' ? 8 : 6, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-            <Icon name="pencil" size={14} color={colors.mute} />
-            <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 12, lineHeight: 18, color: colors.mute }}>
-              {m.t === 'line' ? `${who}의 ‘${m.q}’에서` : m.t === 'tag' ? `${who}의 해시태그에서` : `${who}의 ${ORD[m.n] ?? `${m.n + 1}번째`} 사진`}
-            </Text>
-            {!!onDetach && (
-              <Pressable onPress={() => onDetach(i)} hitSlop={10} accessibilityRole="button" accessibilityLabel="떼기" style={{ marginLeft: 'auto' }}>
-                <Text style={{ fontSize: 12, lineHeight: 18, fontWeight: '500', color: colors.mute, textDecorationLine: 'underline' }}>떼기</Text>
-              </Pressable>
-            )}
-          </View>
         </View>
       ))}
     </View>

@@ -10,7 +10,7 @@ import { colors, ease, layout, radius } from '../tokens';
 import { Card, Dot, Row, TabTitle, TextLink, usePress, useTabBarClearance, reduceMotion } from '../ui';
 import { TabTour } from '../components/tour/TabTour';
 import { tourRef } from '../components/tour/tourTargets';
-import { fmtRegion } from '../components/FullProfile';
+import { regionText } from '../components/FullProfile';
 import { useMyVerification } from '../components/credentials/useMyVerification';
 import { MyLine } from '../components/my/icons';
 import type { MyNav } from '../components/my/nav';
@@ -110,11 +110,13 @@ function Avatar({ photo, rate, dim, onPress }: { photo?: string | number; rate: 
     Animated.timing(v, { toValue: rate, duration: 600, easing: ease.out, useNativeDriver: false }).start();
   }, [rate, v]);
   const pct = Math.round(rate * 100);
+  const low = pct < 60;
+  const fill = low ? colors.ringLowFill : colors.ringFill;
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`내 프로필 보기 · 소개 ${pct}% 채움`} style={{ width: RING, height: RING }}>
       <Svg width={RING} height={RING} style={{ position: 'absolute', transform: [{ rotate: '-90deg' }] }}>
-        <Circle cx={RING / 2} cy={RING / 2} r={RING_R} stroke={colors.accentSubtle} strokeWidth={RING_W} fill="none" />
-        <Circle cx={RING / 2} cy={RING / 2} r={RING_R} stroke={colors.ringFill} strokeWidth={RING_W} strokeLinecap="round" fill="none" strokeDasharray={`${RING_C} ${RING_C}`} strokeDashoffset={RING_C * (1 - shown)} />
+        <Circle cx={RING / 2} cy={RING / 2} r={RING_R} stroke={low ? colors.ringLowTrack : colors.ringTrack} strokeWidth={RING_W} fill="none" />
+        <Circle cx={RING / 2} cy={RING / 2} r={RING_R} stroke={fill} strokeWidth={RING_W} strokeLinecap="round" fill="none" strokeDasharray={`${RING_C} ${RING_C}`} strokeDashoffset={RING_C * (1 - shown)} />
       </Svg>
       <View style={{ position: 'absolute', left: 6, top: 6, width: 60, height: 60, borderRadius: 30, overflow: 'hidden', backgroundColor: colors.bgSoft, alignItems: 'center', justifyContent: 'center' }}>
         {photo
@@ -129,8 +131,8 @@ function Avatar({ photo, rate, dim, onPress }: { photo?: string | number; rate: 
       </View>
       {/* % 알약 — 시안 38×20(좌우 7) + 흰 링 2를 테두리로 그려 겉 42×24, 사진 아래로 6 걸친다 */}
       <View style={{ position: 'absolute', left: 0, right: 0, bottom: -8, alignItems: 'center' }}>
-        <View style={{ height: 24, paddingHorizontal: 7, borderRadius: 12, borderWidth: 2, borderColor: colors.bg, backgroundColor: colors.ringFill, justifyContent: 'center' }}>
-          <Text style={{ fontSize: 11, lineHeight: 20, fontWeight: '600', color: colors.ringInk, fontVariant: ['tabular-nums'] }}>{pct}%</Text>
+        <View style={{ height: 24, paddingHorizontal: 7, borderRadius: 12, borderWidth: 2, borderColor: colors.bg, backgroundColor: fill, justifyContent: 'center' }}>
+          <Text style={{ fontSize: 11, lineHeight: 20, fontWeight: '600', color: colors.inverse, fontVariant: ['tabular-nums'] }}>{pct}%</Text>
         </View>
       </View>
     </Pressable>
@@ -168,8 +170,7 @@ export function MyPage({ nav, onOpenMySocialings, onOpenFollowing, onOpenSettlem
   const suspended = !!profile.affinitySuspended;  // 운영 조치(0139)
   const resting = !!profile.affinityHidden || !!profile.affinityDeckPaused;  // 쉬어가는 중(0108 플래그)
   const reviewing = suspended && !!profile.affinityReviewRequestedAt;  // 수정 후 운영팀 재검토 중
-  const regionText = fmtRegion(profile.region);
-  const meta = [profile.gender === 'F' ? '여성' : '남성', profile.age > 0 ? `만 ${profile.age}세` : '', regionText].filter(Boolean).join(' · ');
+  const meta = [profile.gender === 'F' ? '여성' : '남성', profile.age > 0 ? `만 ${profile.age}세` : '', regionText(profile.region)].filter(Boolean).join(' · ');
   const editPress = usePress(0.98);
   const chargePress = usePress(0.97);
   const edit = () => nav.push('profileEdit');

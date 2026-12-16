@@ -59,7 +59,7 @@ export function HeartBox({ onOpenFriend, gate }: { onOpenFriend?: (userId: strin
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <TabTitle title="마음함" subtitle="서로에게 조금 더 가까워지는 마음" />
+      <TabTitle title="마음함" style={{ paddingBottom: 8 }} />
       {gate ?? (!myUid ? (
         // 비회원 — 빈 화면 틀로 로그인 안내
         <EmptyState

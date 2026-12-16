@@ -2,7 +2,7 @@
 // 받는 사람 줄 → 편지지(그 안에서 바로 쓴다 · 줄 노트 · 글자 수) → 내 연락처(카카오톡 ID · 전화번호 중 하나 이상) → 아래 고정 버튼.
 // · 새 편지: [편지 보내기] → 가격 시트(일반편지 / 특별편지 = 서버 kind 'invite') → [보내기]
 // · 답장(mode='reply'): [답장 보내기 · 값 칩] — 특별편지에 대한 답장은 무료.
-// 가격은 서버 값(useLeafPricing, 리프 정책 v2 — 남/여 · 연말까지 이벤트가). 쓰던 편지(초안)는 앱이 켜져 있는 동안 남는다.
+// 가격은 서버 값(useLeafPricing, 리프 정책 v2 — 남/여 · 연말까지 이벤트가). 쓰던 편지(초안)는 충전하러 다녀올 때만 남고, 뒤로 나가면 지운다(12-14 · 쓴 것이 있으면 먼저 묻는다).
 // · 새 편지에만 '마음이 간 곳'(받는 사람 프로필의 문장 · 사진 두 곳까지, 0190) — 서버에 기능이 있을 때만 버튼이 보인다.
 // 상단 안전 영역은 부모(SafeAreaView edges top)가 처리한다. 전역 토스트가 위에 떠야 해서 RN Modal이 아니라 일반 화면이다.
 import React, { useEffect, useRef, useState } from 'react';
@@ -21,8 +21,9 @@ import { MarkGuide, MarkPickRow, MarkQuotes, MarkSheet, markGuideSeen, markSourc
 import { useUserHashtags } from '../lib/hashtags';
 import { ContactTile, CostChip, LetterPaper, LetterPersonRow, Ruled, letterDate, letterDaysLeft, paper } from '../components/letters/ui';
 import { showActionFeedback } from '../components/ActionFeedback';
+import { useBackOverride } from '../lib/backHandler';
 import { keepAll } from '../components/affinity/ui';
-import { BottomSheet, Button, DockArea, Icon, LeafIcon, LeafWalletRows, SheetButtons, TopBar, useDockBottom, usePress } from '../ui';
+import { BottomSheet, Button, ConfirmSheet, DockArea, Icon, LeafIcon, LeafWalletRows, SheetButtons, TopBar, useDockBottom, usePress } from '../ui';
 import { EventBadge } from '../ui/LeafCost';
 
 const PHONE_RE = /^\+?[0-9 ()-]{8,20}$/;
@@ -30,7 +31,7 @@ const MAX = 500;   // 편지지 한 장(시안). 예전에 쓴 긴 편지는 그
 const MIN = 5;
 
 type Draft = { useKakao: boolean; usePhone: boolean; kakao: string; phone: string; body: string; kind: LetterKind; marks: LetterMark[] };
-const drafts = new Map<string, Draft>();  // 앱이 켜져 있는 동안만 기억(기기에 저장하지 않음)
+const drafts = new Map<string, Draft>();  // 충전 화면에 다녀오는 동안만 기억(기기에 저장하지 않음) — 뒤로 나가거나 보내면 지운다
 
 // 쓰는 대로 하이픈(010-0000-0000). 국가번호(+) 등 다른 모양은 그대로 둔다
 function typePhone(v: string): string {
@@ -95,6 +96,18 @@ export function LetterCompose({ receiver, mode, letterId, invitedReply, onBack, 
     // 처음 한 번은 사용법부터(이 기기 기준)
     markGuideSeen().then((seen) => { if (seen) setMarkOpen(true); else setGuideOpen(true); });
   }
+  // 뒤로 나가기 — 쓴 글이나 붙인 곳이 있으면 먼저 묻고, 나가면 초안을 지운다(시안 letter-leave-confirm-1214 A)
+  const [leaveOpen, setLeaveOpen] = useState(false);
+  function leave() { drafts.delete(draftKey); onBack(); }
+  function tryBack() { if (body.trim() || marks.length) setLeaveOpen(true); else leave(); }
+  useBackOverride(() => {
+    if (leaveOpen) setLeaveOpen(false);
+    else if (markOpen) setMarkOpen(false);
+    else if (guideOpen) setGuideOpen(false);
+    else if (priceOpen) { if (!pending) setPriceOpen(false); }
+    else tryBack();
+    return true;
+  });
   const [bodyFocus, setBodyFocus] = useState(false);
   const [phoneBad, setPhoneBad] = useState(false);
   const [inputH, setInputH] = useState(0);
@@ -163,7 +176,7 @@ export function LetterCompose({ receiver, mode, letterId, invitedReply, onBack, 
   const origDays = orig ? letterDaysLeft(orig.expires_at, Date.now()) : 0;
   return (
     <KeyboardAware style={{ flex: 1, backgroundColor: colors.bg }}>
-      <TopBar onBack={onBack} />
+      <TopBar onBack={tryBack} />
       <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: layout.gutter, paddingBottom: 56 }}>
         <LetterPersonRow
           photo={receiver.photo}
@@ -179,7 +192,7 @@ export function LetterCompose({ receiver, mode, letterId, invitedReply, onBack, 
           date={letterDate(null)}
           sign={`${myProfile.nickname || '나'} 드림`}
           focused={bodyFocus}
-          top={markSource && marks.length ? <MarkQuotes marks={marks} who={`${receiver.nickname}님`} onDetach={(i) => { mark(); setMarks((cur) => cur.filter((_, k) => k !== i)); }} /> : undefined}
+          top={markSource && marks.length ? <MarkQuotes marks={marks} /> : undefined}
           footerLeft={
             <Text accessibilityLiveRegion="polite" style={{ fontSize: 12, lineHeight: 19.2, color: colors.mute }}>
               {ready ? `${Array.from(body).length} / ${MAX}` : <><Text style={{ fontWeight: '600', color: colors.accent }}>{MIN - count}자 더</Text> 쓰면 보낼 수 있어요</>}
@@ -258,6 +271,16 @@ export function LetterCompose({ receiver, mode, letterId, invitedReply, onBack, 
           <MarkSheet open={markOpen} source={markSource} initial={marks} onClose={() => setMarkOpen(false)} onApply={(m) => { mark(); setMarks(m); setMarkOpen(false); }} />
         </>
       )}
+
+      <ConfirmSheet
+        open={leaveOpen}
+        onClose={() => setLeaveOpen(false)}
+        title={`${isReply ? '답장' : '편지'} 쓰기를 그만둘까요?`}
+        desc={`쓰던 ${isReply ? '답장은' : '편지는'} 저장되지 않고 사라져요.`}
+        cancelLabel="계속 쓰기"
+        confirmLabel="나가기"
+        onConfirm={() => { setLeaveOpen(false); leave(); }}
+      />
 
       {/* 편지 가격 시트 — 기본 = 편지. 고른 종류는 초안에 남는다 */}
       <BottomSheet open={priceOpen} onClose={() => setPriceOpen(false)} dismissable={!pending}>

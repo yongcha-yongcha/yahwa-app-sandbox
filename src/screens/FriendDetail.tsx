@@ -7,7 +7,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, ScrollView, StyleSheet, Text, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { colors, ease, fontSerif, z } from '../tokens';
+import { colors, ease, fontSerif, palette, z } from '../tokens';
 import { useFriendProfile, useRecordFriendView, ensureMinLeaf100, useSendInterestFlow } from '../lib/hooks';
 import { getCurrentUserId, requireAuth, previewActions } from '../lib/previewStore';
 import { listMyLetters, readLetter, declineLetter, recordDeckView, type LetterRow } from '../lib/api';
@@ -341,7 +341,7 @@ export function FriendDetail({
         </View>
       )}
       <View pointerEvents="none" style={{ position: 'absolute', left: heartTabX - 100, width: 200, alignItems: 'center', bottom: gnbBottom + 64 + 4, zIndex: z.tooltip }}>
-        <Tooltip small visible={tip === 'heartbox'} text="보낸 호감은 마음함에 모여요" left={<RIcons.heartFill size={12} color={colors.love} />} style={{ alignSelf: 'center' }} />
+        <Tooltip small visible={tip === 'heartbox'} text="보낸 호감은 마음함에 모여요" left={<RIcons.heartFill size={12} color={palette.red[400]} />} style={{ alignSelf: 'center' }} />
       </View>
 
       {showActions && (

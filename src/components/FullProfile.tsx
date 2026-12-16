@@ -5,7 +5,7 @@
 // (사진이 1장뿐이면 같은 사진을 반복하지 않고 없는 자리는 건너뛴다)
 // 프로필 상세(전체 화면)와 내 프로필 미리보기가 같은 컴포넌트를 쓴다. 오늘의 인연 카드는 affinity/DeckCard.
 import { ScaleMark } from './affinity/balance/ScaleMark';
-import { iAmChip, type BalanceSide } from './affinity/balance/content';
+import { BAL_COLORS, iAmChip, type BalanceSide } from './affinity/balance/content';
 import React, { memo, useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, Animated } from 'react-native';
 import { colors, ease } from '../tokens';
@@ -15,6 +15,7 @@ import { VerificationSeal, CredentialSymbol, CertBadge, RIcons } from './affinit
 import { VerificationDialog, CertDialog, type Credential, type VerificationTarget } from './affinity/Verification';
 import { LS, profileInk, pressFx, exactColor, keepAll } from './affinity/ui';
 import { FactIcon, type FactIconName } from './entry/art';
+import { SIDO, subRegions } from './entry/profileOptions';
 import { ProfileHashtags } from './profile/Hashtags';
 import { originalPhoto } from '../lib/img';
 import { useThemeTick } from '../lib/theme';
@@ -164,14 +165,16 @@ function Heading({ name, width, basic, credentials, onVerify }: {
   );
 }
 
-// 사는 곳 — '서울/마포' → '서울 마포구'(시안 표기, 구·시·군이 없으면 '구'를 붙인다)
+// 사는 곳 — '서울/마포' → '서울 마포구', '경기/수원' → '경기 수원시'. 시·군·구가 빠진 값은 가입 목록에서 정식 이름을 찾는다
+// 목록에 없는 이름은 그대로 두고, 세부가 없는 세종은 시·도만 보인다
 export function regionText(r?: string | null): string | null {
   if (!r) return null;
   const parts = r.split('/').map((x) => x.trim()).filter(Boolean);
   if (parts.length < 2) return parts[0] ?? null;
   const [a, b] = parts;
-  if (b === '기타') return a;
-  return `${a} ${/[구시군]$/.test(b) ? b : `${b}구`}`;
+  const subs = subRegions(a);
+  if (b === '기타' || (SIDO.includes(a) && !subs.length)) return a;
+  return `${a} ${subs.includes(b) ? b : subs.find((x) => x.slice(0, -1) === b) ?? b}`;
 }
 
 // 시안은 블록 사이 세로 여백이 CSS 마진 겹침으로 정해진다 — 같은 규칙(큰 양수 + 음수)으로 계산
@@ -236,6 +239,8 @@ export const FullProfile = memo(function FullProfile({
 // 대표 사진 한 장(폭 × 400, 모서리 20) → 이름 ・나이 + 인증 배지 → 호감 칩 → 직업 → 사는 곳 → 정보 2열 → 질문 · 답과 사진이 번갈아.
 // 대표가 아닌 사진은 이야기 사이마다 한 장씩, 남으면 마지막 이야기 뒤. 성별은 보여 주지 않는다. 해시태그는 정보 2열 다음(0200, 고른 사람만).
 export type LikeChip = 'received' | 'mutual' | 'sent' | null;
+// 직업 · 사는 곳 · 기본 정보 값 · 이야기 답 — 화면에는 600으로 보인다(appFont가 전체를 한 단계 올려 그린다, 12-11 "비어 보인다" 피드백)
+const BODY_W = '500';
 const DRINK_TEXT: Record<string, string> = { 안마심: '술 안 마심', 가끔: '술 가끔', 즐김: '술 즐김' };
 
 function LikeChipView({ kind, name }: { kind: Exclude<LikeChip, null>; name: string }) {
@@ -292,7 +297,7 @@ export const MatchProfile = memo(function MatchProfile({ p, width, like, balance
     blocks.push(
       <View key={`st${i}`} style={{ marginTop: prev === 'facts' ? 60 : prev === 'photo' ? 40 : 25 }}>
         <Text accessibilityRole="header" lineBreakStrategyIOS="hangul-word" style={{ fontWeight: '600', fontSize: 22, lineHeight: 35, color: colors.accentStrong, ...keepAll }}>“{st.q}”</Text>
-        <Text lineBreakStrategyIOS="hangul-word" style={{ marginTop: 16, fontSize: 16, lineHeight: 28.8, color: colors.textSecondary, ...keepAll }}>{st.a}</Text>
+        <Text lineBreakStrategyIOS="hangul-word" style={{ marginTop: 16, fontSize: 16, lineHeight: 28.8, fontWeight: BODY_W, color: colors.textSecondary, ...keepAll }}>{st.a}</Text>
       </View>,
     );
     prev = 'story';
@@ -320,9 +325,9 @@ export const MatchProfile = memo(function MatchProfile({ p, width, like, balance
         <View style={{ marginTop: 6, flexDirection: 'row', flexWrap: 'wrap', columnGap: 8 }}>
           {like && <LikeChipView kind={like} name={p.nickname} />}
           {!!balanceChip && (
-            <View accessibilityLabel={`오늘의 밸런스, ${iAmChip(balanceChip)}`} style={{ alignSelf: 'flex-start', marginTop: 12, height: 28, borderRadius: 14, paddingLeft: 8, paddingRight: 12, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.bgSoft }}>
-              <ScaleMark side={balanceSide} size={14} />
-              <Text style={{ fontSize: 12, lineHeight: 16, fontWeight: '600', color: colors.text }}>{iAmChip(balanceChip)}</Text>
+            <View accessibilityLabel={`오늘의 밸런스, ${iAmChip(balanceChip)}`} style={{ alignSelf: 'flex-start', marginTop: 12, height: 28, borderRadius: 14, paddingLeft: 8, paddingRight: 12, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: BAL_COLORS[balanceSide][3] }}>
+              <ScaleMark side={balanceSide} size={14} color={colors.inverse} />
+              <Text style={{ fontSize: 12, lineHeight: 16, fontWeight: '600', color: colors.inverse }}>{iAmChip(balanceChip)}</Text>
             </View>
           )}
         </View>
@@ -330,13 +335,13 @@ export const MatchProfile = memo(function MatchProfile({ p, width, like, balance
       {!!job && (
         <View style={{ marginTop: 20, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <FactIcon name="job" />
-          <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 14, lineHeight: 20, color: colors.textSecondary }}>{job}</Text>
+          <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 14, lineHeight: 20, fontWeight: BODY_W, color: colors.textSecondary }}>{job}</Text>
         </View>
       )}
       {!!region && (
         <View style={{ marginTop: job ? 8 : 20, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <FactIcon name="pin" />
-          <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 14, lineHeight: 20, color: colors.textSecondary }}>{region}</Text>
+          <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 14, lineHeight: 20, fontWeight: BODY_W, color: colors.textSecondary }}>{region}</Text>
         </View>
       )}
       {!!facts.length && <Text accessibilityRole="header" style={{ marginTop: 40, fontSize: 13, lineHeight: 17, fontWeight: '600', color: colors.text }}>기본 정보</Text>}
@@ -345,7 +350,7 @@ export const MatchProfile = memo(function MatchProfile({ p, width, like, balance
           {facts.map((f) => (
             <View key={f.key} accessibilityLabel={`${f.key} ${f.value}`} style={{ width: cellW, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               {f.icon}
-              <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 15, lineHeight: 22, color: colors.textSecondary }}>{f.value}</Text>
+              <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 15, lineHeight: 22, fontWeight: BODY_W, color: colors.textSecondary }}>{f.value}</Text>
             </View>
           ))}
         </View>
