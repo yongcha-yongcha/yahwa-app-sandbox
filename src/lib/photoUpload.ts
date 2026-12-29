@@ -124,22 +124,8 @@ async function loadImagePicker(): Promise<any> {
 async function pickNativeFile(): Promise<PickResult | null> {
   const ImagePicker = await loadImagePicker();
 
-  // 권한 — iOS 사진 선택(PHPicker)은 사진첩 권한 없이 동작한다. 거절해 둔 사람도 고를 수 있게 iOS는 미리 막지 않는다.
-  // 안드로이드만 요청하고, 거절이면 '설정 열기'로 안내한다.
-  if (Platform.OS === 'android') {
-    if (typeof ImagePicker.requestMediaLibraryPermissionsAsync !== 'function') {
-      throw new Error('[권한] 사진첩 권한 요청 기능을 사용할 수 없어요');
-    }
-    const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!perm?.granted) {
-      const { Alert, Linking } = require('react-native');
-      Alert.alert('권한 필요', '사진 업로드를 위해 사진첩 접근 권한이 필요해요. 설정에서 허용해주세요.', [
-        { text: '취소', style: 'cancel' },
-        { text: '설정 열기', onPress: () => { Linking.openSettings?.().catch?.(() => {}); } },
-      ]);
-      return null;
-    }
-  }
+  // 권한을 묻지 않는다 — iOS(PHPicker)·안드로이드(시스템 사진 선택 도구) 모두 권한 없이 고른 사진만 받는다.
+  // 안드로이드 매니페스트에서 사진·저장소 권한을 뺐으므로(구글 플레이 정책) 12 이하 기기에서 요청하면 거절로 나와 사진을 못 고른다.
 
   // allowsEditing(크롭 UI) 미사용 — iPad에서 구형 피커로 빠져 실패하는 문제 회피(2.1a).
   // mediaTypes는 신규 API(문자열 배열)로 지정 — deprecated enum 경로 회피.

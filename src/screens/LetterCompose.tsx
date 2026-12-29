@@ -42,11 +42,12 @@ function typePhone(v: string): string {
   return `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}`;
 }
 
-export function LetterCompose({ receiver, mode, letterId, invitedReply, onBack, onSent }: {
+export function LetterCompose({ receiver, mode, letterId, invitedReply, prefill, onBack, onSent }: {
   receiver: { id: string; nickname: string; photo?: string | null };
   mode: 'new' | 'reply';
   letterId?: string;        // reply: 답장할 받은 편지
   invitedReply?: boolean;   // reply: 특별편지에 대한 답장이면 0리프
+  prefill?: string;         // 인연 홈 시트에서 고른 질문 — 본문에 미리 넣는다
   onBack: () => void;
   onSent: () => void;
 }) {
@@ -66,7 +67,7 @@ export function LetterCompose({ receiver, mode, letterId, invitedReply, onBack, 
   const [usePhone, setUsePhone] = useState(draft?.usePhone ?? !myProfile.kakaoId);
   const [kakao, setKakao] = useState(draft?.kakao ?? myProfile.kakaoId ?? '');
   const [phone, setPhone] = useState(draft?.phone ?? typePhone(myProfile.phone ?? ''));
-  const [body, setBody] = useState(draft?.body ?? '');
+  const [body, setBody] = useState(draft?.body ?? prefill ?? '');
   const [kind, setKind] = useState<LetterKind>(draft?.kind ?? 'letter');
   const [marks, setMarks] = useState<LetterMark[]>(draft?.marks ?? []);
   const touched = useRef(!!draft);

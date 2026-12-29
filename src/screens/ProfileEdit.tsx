@@ -1,5 +1,5 @@
 // 야화 — 인연 프로필 등록 · 수정(리뉴얼 1120, spec-shell §4.8~4.14 · spec-rest §6.2)
-// 첫 등록(가입 직후 mandatory 또는 미완성 회원): 소개 1/5 사진 → 2/5 상세 정보 → 3/5 자기소개 → 4/5 해시태그(건너뛸 수 있음) → 5/5 미리보기
+// 첫 등록(가입 직후 mandatory 또는 미완성 회원): 소개 1/5 사진 → 2/5 상세 정보 → 3/5 자기소개(3장) → 4/5 해시태그(3~10개, 12-18) → 5/5 미리보기
 //   (해시태그 표 0200이 없으면 해시태그 단계를 빼고 4단계)
 //   → '살펴보고 있어요'(사진 검사 · 저장이 도는 동안 잠깐 — 승인 절차 없음) → 완료 → 인연 홈.
 // 수정(MY에서 열기): '프로필 수정' 한 장(사진 · 기본 정보 · 나의 이야기 + 고치기) → 각 부분을 같은 단계 부품으로 고친다.
@@ -25,10 +25,10 @@ import { useBackOverride } from '../lib/backHandler';
 import { LABEL, objJosa, phoneFormatted } from '../components/entry/profileOptions';
 import { MAX_PHOTOS, MIN_PHOTOS, PhotoEditor, PhotoIntro, photoRejectText, useMainFace } from '../components/entry/PhotoStep';
 import { DetailFields, missingRequired, type Details } from '../components/entry/DetailStep';
-import { MAX_PICKS, StoryStep, storiesDone, storyOk, type Extra } from '../components/entry/StoryStep';
+import { Blank, MAX_PICKS, MIN_STORIES, StoryStep, storiesDone, storyFilled, storyOk, type Extra } from '../components/entry/StoryStep';
 import { Facts, MainPhoto, Stories, type BodyData } from '../components/entry/ProfileBody';
 import { fillSlots } from '../lib/profileFill';
-import { consumeOpenTags, useMyHashtags, useSaveMyHashtags } from '../lib/hashtags';
+import { MIN_TAGS, consumeOpenTags, useMyHashtags, useSaveMyHashtags } from '../lib/hashtags';
 import { HashtagPicker, HashtagSummary, ProfileHashtags } from '../components/profile/Hashtags';
 
 const LOGO_HEART = require('../../assets/renewal/logo-heart.png');
@@ -194,8 +194,10 @@ export function ProfileEdit({ onBack, mandatory, onDone, onExit, onSubmitted }: 
   async function submit() {
     if (saving) return;
     if (!validatePhotos() || !validateDetails()) return;
-    // 첫 등록 · 수정 모두 기본 소개 + 고른 질문 1개 이상(운영 요청 11-30). 고른 질문은 쓴 것만 저장
+    // 첫 등록 · 수정 모두 기본 소개 + 고른 질문 2개 이상(12-18). 고른 질문은 쓴 것만 저장
     if (!storiesDone(d.ideal, d.extras)) { go('story'); return; }
+    // 해시태그 3개 이상(12-18) — 고르기 화면의 [완료]가 꺼지지만, 뒤로 가기로 빠져나온 경우를 위해 한 번 더
+    if (tagsOn && tags.length < MIN_TAGS) { go('tags'); return; }
     setSaving(true);
     if (first) setPhase('submitting');
     const started = Date.now();
@@ -370,7 +372,7 @@ export function ProfileEdit({ onBack, mandatory, onDone, onExit, onSubmitted }: 
         value={tags}
         female={profile.gender === 'F'}
         onChange={(v) => { touched.current = true; setTagsDraft(v); }}
-        doneLabel={first ? (tags.length ? `태그 ${tags.length}개로 미리보기` : '건너뛰고 미리보기') : undefined}
+        doneLabel={first ? `태그 ${tags.length}개로 미리보기` : undefined}
         onDone={tagsOnly ? saveTagsOnly : () => go(first ? 'preview' : 'main')}
       />
     );
@@ -434,7 +436,20 @@ function EditMain({ d, body, err, saving, suspended, tags, onGo, onSave }: {
   const slots: [boolean, string, Step][] = fillSlots({ photos: d.photos.length, details: d, drinking: d.drinking, ideal: d.ideal, extras: d.extras, tags })
     .map((x) => [x.done, x.hint, x.step]);
   const done = slots.filter((s) => s[0]).length;
-  const next = slots.find((s) => !s[0]);
+  // 꼭 채워야 할 것(12-18 확정 C안) — 모자라면 카드가 선택 항목보다 먼저 이것을 안내하고, 묶음 안에 빈 자리를 둔다
+  const needPhotos = Math.max(0, MIN_PHOTOS - d.photos.length);
+  const storyN = storyFilled(d.ideal, d.extras);
+  const needStories = Math.max(0, MIN_STORIES - storyN);
+  const needTags = tags ? Math.max(0, MIN_TAGS - tags.length) : 0;
+  const must: [string, Step][] = [
+    ...(needPhotos ? [[`사진 ${needPhotos}장`, 'photos'] as [string, Step]] : []),
+    ...(needStories ? [[`이야기 ${needStories}장`, 'story'] as [string, Step]] : []),
+    ...(needTags ? [[`해시태그 ${needTags}개`, 'tags'] as [string, Step]] : []),
+  ];
+  const mustLast = must[must.length - 1]?.[0] ?? '';
+  const next: [boolean, string, Step] | undefined = must.length
+    ? [false, `${must.map((m) => m[0]).join(', ')}${mustLast.endsWith('장') ? '을' : '를'} 더 채워야 저장할 수 있어요.`, must[0][1]]
+    : slots.find((s) => !s[0]);
   const R = 21, C = 2 * Math.PI * R;
   return (
     <>
@@ -449,7 +464,7 @@ function EditMain({ d, body, err, saving, suspended, tags, onGo, onSave }: {
               <Text style={{ fontSize: 12, lineHeight: 14, fontWeight: '600', color: colors.text, fontVariant: ['tabular-nums'] }}>{done}/{slots.length}</Text>
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={{ fontSize: 14, lineHeight: 19.6, fontWeight: '600', color: colors.text }}>{done >= slots.length - 1 ? '소개를 거의 다 채웠어요' : '소개를 조금 더 채워 볼까요'}</Text>
+              <Text style={{ fontSize: 14, lineHeight: 19.6, fontWeight: '600', color: colors.text }}>{must.length ? '꼭 채워야 할 게 남았어요' : done >= slots.length - 1 ? '소개를 거의 다 채웠어요' : '소개를 조금 더 채워 볼까요'}</Text>
               <T style={{ marginTop: 2, fontSize: 12, lineHeight: 18, color: colors.textSecondary }}>{next[1]}</T>
             </View>
             <Pressable onPress={() => onGo(next[2])} accessibilityRole="button" style={({ pressed }) => ({ height: 36, paddingHorizontal: 14, borderRadius: 18, backgroundColor: colors.accent, justifyContent: 'center', transform: [{ scale: pressed ? 0.97 : 1 }] })}>
@@ -479,12 +494,18 @@ function EditMain({ d, body, err, saving, suspended, tags, onGo, onSave }: {
         {tags && (
           <>
             <SectionHead label="나를 담은 해시태그" top={40} onEdit={() => onGo('tags')} />
-            <HashtagSummary tags={tags} />
+            <HashtagSummary tags={tags} onNeed={() => onGo('tags')} />
           </>
         )}
 
         <SectionHead label="나의 이야기" top={60} onEdit={() => onGo('story')} />
-        {body.stories.length ? <Stories p={body} first={0} /> : <Text style={{ fontSize: 13, lineHeight: 19.5, color: colors.sub }}>아직 담은 이야기가 없어요.</Text>}
+        {body.stories.length ? <Stories p={body} first={0} /> : !needStories && <Text style={{ fontSize: 13, lineHeight: 19.5, color: colors.sub }}>아직 담은 이야기가 없어요.</Text>}
+        {/* 모자란 이야기 자리 — 가입 화면과 같은 빈 상자 '+ 이야기 3 · 필수 · 질문 붙이기', 누르면 나의 이야기로 */}
+        {needStories > 0 && (
+          <View style={{ marginTop: body.stories.length ? 32 : 0, gap: 12 }}>
+            {Array.from({ length: needStories }, (_, i) => <Blank key={i} label={`이야기 ${storyN + i + 1} · 필수`} onPress={() => onGo('story')} />)}
+          </View>
+        )}
         {!!err && <Text accessibilityRole="alert" style={[typo.error, { marginTop: 16 }]}>{err}</Text>}
       </ScrollView>
       <DockArea>

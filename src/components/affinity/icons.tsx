@@ -208,9 +208,10 @@ export function CertBadge({ size = 22, hi, onPhoto }: { size?: number; hi?: bool
   );
   if (!hi) return <Svg width={size} height={size} viewBox="0 0 24 24">{white}</Svg>;
   // 작은 배지가 오른쪽 아래로 4/24만큼 나온다 → 그만큼 넓힌 캔버스에 그린다(겉 크기는 size 그대로, 넘친 부분은 overflow)
+  // 두 배지 덩어리가 아래로 처져 보이지 않게, 튀어나온 만큼의 절반(2/24)을 올려 글자와 가운데를 맞춘다(12-19)
   const k = 14 / 24;
   return (
-    <Svg width={(size * 28) / 24} height={(size * 28) / 24} viewBox="0 0 28 28" style={{ marginBottom: -(size * 4) / 24 }}>
+    <Svg width={(size * 28) / 24} height={(size * 28) / 24} viewBox="0 0 28 28" style={{ marginBottom: -(size * 4) / 24, transform: [{ translateY: -(size * 2) / 24 }] }}>
       <Path d={CERT_OUTER} fill={CERT_BLUE} />
       <Path d={CERT_CK} fill="none" stroke="#FFFFFF" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
       <Path d={CERT_OUTER} fill="#FFFFFF" stroke="#FFFFFF" strokeWidth={5} strokeLinejoin="round" transform={`translate(14 14) scale(${k})`} />

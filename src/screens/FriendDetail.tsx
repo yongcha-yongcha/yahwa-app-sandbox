@@ -10,7 +10,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { colors, ease, fontSerif, palette, z } from '../tokens';
 import { useFriendProfile, useRecordFriendView, ensureMinLeaf100, useSendInterestFlow } from '../lib/hooks';
 import { getCurrentUserId, requireAuth, previewActions } from '../lib/previewStore';
-import { listMyLetters, readLetter, declineLetter, recordDeckView, type LetterRow } from '../lib/api';
+import { listMyLetters, readLetter, declineLetter, recordDeckView, unlockFeedProfile, type LetterRow } from '../lib/api';
 import { useLeafPricing } from '../lib/leafPricing';
 import { PriceText } from '../components/PriceText';
 import { HIDE_IOS_CURRENCY } from '../lib/flags';
@@ -18,6 +18,7 @@ import { appNav } from '../lib/appNav';
 import { usePairs } from '../lib/pairs';
 import { useTabGuide } from '../lib/tabGuides';
 import { MatchProfile, toFullProfile, regionText, type LikeChip } from '../components/FullProfile';
+import type { TagLetterState } from '../components/profile/Hashtags';
 import { useMyHashtags, useUserHashtags } from '../lib/hashtags';
 import { FloatingActions, HeartFab, LetterFab, type HeartState, type LetterBtnState } from '../components/affinity/Floating';
 import { PersonSheet, MoreButton } from '../components/affinity/ProfileMenus';
@@ -33,11 +34,14 @@ export function FriendDetail({
   userId,
   onBack,
   freeView,
+  feedView,
 }: {
   userId: string;
   onBack?: () => void;
   // 인연 덱에서 진입 — 열람 쿼터/과금 없이 무료로 보여준다
   freeView?: boolean;
+  // 인연 홈 피드에서 진입 — 아직 관련 없는 사람이면 리프로 연다(하루 무료 10명과 따로, 남녀 모두 · 12-28 결정)
+  feedView?: boolean;
 }) {
   const q = useFriendProfile(userId);
   const interestFlow = useSendInterestFlow();
@@ -73,9 +77,20 @@ export function FriendDetail({
   // 인연 덱 경유(freeView)는 게이트 없이 열되, '8명 모두 읽기' 보상 판정용으로 열람 기록은 남긴다.
   const recordView = useRecordFriendView();
   const [viewGate, setViewGate] = useState<'checking' | 'open' | 'locked'>('checking');
-  const VIEW_COST = 100;
+  const [feedCost, setFeedCost] = useState<number | null>(null);   // 피드 프로필 열람 값 — 서버가 알려 준다(0204)
+  const VIEW_COST = feedView && feedCost != null ? feedCost : 100;
 
   function askCurrencyAndView() {
+    if (feedView) {
+      if (HIDE_IOS_CURRENCY) { void payAndView(); return; }
+      previewActions.requestSpend({
+        amount: VIEW_COST,
+        title: '이 인연의 프로필을 열어 볼까요?',
+        body: `이 프로필을 열려면 리프 ${VIEW_COST}이 필요해요.`,
+        onConfirm: () => { void payAndView(); },
+      });
+      return;
+    }
     if (HIDE_IOS_CURRENCY) {
       // iOS — 리프 개념을 노출하지 않고 조용히 잔액을 채운 뒤 그대로 열람 진행
       void payAndView();
@@ -93,7 +108,9 @@ export function FriendDetail({
     const currency = 'leaf' as const;
     try {
       if (HIDE_IOS_CURRENCY) await ensureMinLeaf100();
-      const res = await recordView.mutateAsync({ profileUserId: userId, currency });
+      const res = feedView
+        ? await unlockFeedProfile(userId, true).then((r) => { qc.invalidateQueries({ queryKey: ['friend-profile', userId] }); qc.invalidateQueries({ queryKey: ['home-feed'] }); if ((r?.charged ?? 0) > 0) qc.invalidateQueries({ queryKey: ['me'] }); return r; })
+        : await recordView.mutateAsync({ profileUserId: userId, currency });
       if (!HIDE_IOS_CURRENCY && (res?.charged ?? 0) > 0) {
         previewActions.showToast(`리프 ${VIEW_COST}으로 열람했어요`, 2400);
       }
@@ -106,7 +123,7 @@ export function FriendDetail({
       }
       const msg = String(e?.message ?? '');
       if (e?.code === '53100' || msg.includes('insufficient') || msg.includes('point credit')) {
-        previewActions.openPaywall(VIEW_COST, '리프가 부족해요.\n추가 열람은 1명당 리프 100이 필요해요.');
+        previewActions.openPaywall(VIEW_COST, feedView ? `리프가 부족해요.\n이 프로필을 열려면 리프 ${VIEW_COST}이 필요해요.` : '리프가 부족해요.\n추가 열람은 1명당 리프 100이 필요해요.');
       } else {
         previewActions.showToast(msg || '열람 처리에 실패했어요', 2400);
       }
@@ -124,6 +141,22 @@ export function FriendDetail({
       return;
     }
     setViewGate('checking');
+    if (feedView) {
+      // 피드 경유 — 서버가 무료(이미 관련 있는 사람 · 전에 연 사람)인지 리프가 필요한지 알려 준다
+      let alive = true;
+      unlockFeedProfile(userId, false).then((res) => {
+        if (!alive) return;
+        if (res?.needs_payment) {
+          setFeedCost(Number(res.cost) || null);
+          setViewGate(HIDE_IOS_CURRENCY ? 'checking' : 'locked');
+          if (HIDE_IOS_CURRENCY) askCurrencyAndView();
+          return;
+        }
+        qc.invalidateQueries({ queryKey: ['friend-profile', userId] });
+        setViewGate('open');
+      }, () => { if (alive) setViewGate('open'); });
+      return () => { alive = false; };
+    }
     recordView.mutate({ profileUserId: userId }, {
       onSuccess: (res: any) => {
         if (res?.needs_payment) {
@@ -138,7 +171,7 @@ export function FriendDetail({
       onError: () => setViewGate('open'),
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [userId, myUid]);
+  }, [userId, myUid, feedView]);
 
   // 상세를 실제로 연 상대는 '본 프로필'로 기록 — 이후 어디서든 모자이크 없이 보인다(1010)
   useEffect(() => { if (viewGate === 'open' && userId) markViewed(userId); }, [viewGate, userId]);
@@ -203,6 +236,30 @@ export function FriendDetail({
   }, [ready, guide.step, heartState, letters.length]);
   const [tipW, setTipW] = useState(0);
 
+  // 열람 게이트 — 리프 선택 전까지 프로필 미노출. 무료 쿼터 초과(0064) · 피드에서 연 아직 관련 없는 사람(0204)
+  const gateScreen = viewGate !== 'open' ? (
+      <View style={{ flex: 1, backgroundColor: colors.bg }}>
+        <TopBar onBack={onBack} top={12} />
+        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, paddingBottom: padBottom }}>
+          {viewGate === 'checking' ? (
+            <BreathingDots />
+          ) : (
+            <>
+              <RIcons.lock size={32} color={colors.control} />
+              <Text style={{ marginTop: 16, fontWeight: '600', fontSize: 20, lineHeight: 30, color: colors.text, textAlign: 'center' }}>{feedView ? '리프로 이 인연의\n프로필을 열 수 있어요' : '오늘 무료로 볼 수 있는\n인연을 모두 봤어요'}</Text>
+              <T v="body3Reading" color={colors.sub} center style={{ marginTop: 8 }}>{feedView ? '열면 7일 동안 볼 수 있어요.' : `리프 ${VIEW_COST}으로 이 프로필을 볼 수 있어요.`}</T>
+              <View style={{ alignSelf: 'stretch', marginTop: 24, gap: 8 }}>
+                <Button block label={`${VIEW_COST}리프로 프로필 보기`} onPress={askCurrencyAndView} />
+                <Button block variant="gray" label="다음에 볼게요" onPress={onBack} />
+              </View>
+            </>
+          )}
+        </View>
+      </View>
+  ) : null;
+  // 피드에서 연 사람은 열기 전에는 서버가 프로필을 주지 않는다 — '찾을 수 없어요'보다 게이트를 먼저
+  if (feedView && gateScreen) return gateScreen;
+
   if (q.isLoading) {
     return (
       <View style={{ flex: 1, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' }}>
@@ -222,46 +279,33 @@ export function FriendDetail({
     );
   }
 
-  // 열람 게이트 — 무료 쿼터 초과 시 리프 선택 전까지 프로필 미노출 (0064)
-  if (viewGate !== 'open') {
-    return (
-      <View style={{ flex: 1, backgroundColor: colors.bg }}>
-        <TopBar onBack={onBack} top={12} />
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, paddingBottom: padBottom }}>
-          {viewGate === 'checking' ? (
-            <BreathingDots />
-          ) : (
-            <>
-              <RIcons.lock size={32} color={colors.control} />
-              <Text style={{ marginTop: 16, fontWeight: '600', fontSize: 20, lineHeight: 30, color: colors.text, textAlign: 'center' }}>오늘 무료로 볼 수 있는{'\n'}인연을 모두 봤어요</Text>
-              <T v="body3Reading" color={colors.sub} center style={{ marginTop: 8 }}>리프 {VIEW_COST}으로 이 프로필을 볼 수 있어요.</T>
-              <View style={{ alignSelf: 'stretch', marginTop: 24, gap: 8 }}>
-                <Button block label={`${VIEW_COST}리프로 프로필 보기`} onPress={askCurrencyAndView} />
-                <Button block variant="gray" label="다음에 볼게요" onPress={onBack} />
-              </View>
-            </>
-          )}
-        </View>
-      </View>
-    );
-  }
+  if (gateScreen) return gateScreen;
 
   const p = q.data;
   const nick = p.nickname;
   const photo = p.photos?.[0] ?? null;
   const contentW = Math.min(winW, 560) - 40;
 
-  function onLetter() {
+  function onLetter(prefill?: string) {
     if (!requireAuth('편지는 로그인 후 보낼 수 있어요')) return;
     if (!previewActions.requireCompleteProfile()) return;
     if (connected) { appNav({ kind: 'letterDetail', letterId: connected.id }); return; }
     if (sentLetter) { appNav({ kind: 'letterDetail', letterId: sentLetter.id }); return; }
     if (incoming) { appNav({ kind: 'letterDetail', letterId: incoming.id }); return; }
-    appNav({ kind: 'letterCompose', mode: 'new', receiver: { id: userId, nickname: nick, photo } });
+    appNav({ kind: 'letterCompose', mode: 'new', receiver: { id: userId, nickname: nick, photo }, prefill });
   }
-  function acceptLetter(l: LetterRow) {
+  function acceptLetter(l: LetterRow, prefill?: string) {
     if (!previewActions.requireCompleteProfile()) return;
-    appNav({ kind: 'letterCompose', mode: 'reply', letterId: l.id, invitedReply: l.kind === 'invite', receiver: { id: userId, nickname: nick, photo } });
+    appNav({ kind: 'letterCompose', mode: 'reply', letterId: l.id, invitedReply: l.kind === 'invite', receiver: { id: userId, nickname: nick, photo }, prefill });
+  }
+  // 태그 시트(12-19 확정 A안) — 편지 상태에 맞게: 받은 편지는 그 답장에 질문을 담고, 보낸 편지 · 연결은 그 편지로
+  const tagLetter: TagLetterState = connected ? 'connected' : incoming ? 'in' : sentLetter ? (sentLetter.declined_at ? 'declined' : 'out') : 'none';
+  function onTagLetter(prefill: string) {
+    if (!requireAuth('편지는 로그인 후 보낼 수 있어요')) return;
+    if (connected) { appNav({ kind: 'letterDetail', letterId: connected.id }); return; }
+    if (incoming) { acceptLetter(incoming, prefill); return; }
+    if (sentLetter) { appNav({ kind: 'letterDetail', letterId: sentLetter.id }); return; }
+    onLetter(prefill);
   }
   async function doDecline(l: LetterRow) {
     setDeclining(true);
@@ -304,7 +348,7 @@ export function FriendDetail({
         {/* 받은 편지 — 편지 알림으로 들어와도 바로 보이게 맨 위 */}
         {incoming && <IncomingLetterCard letter={incoming} onAccept={() => acceptLetter(incoming)} onDecline={() => setDeclineFor(incoming)} />}
         <View onLayout={(e) => { bodyY.current = e.nativeEvent.layout.y; }}>
-          <MatchProfile p={{ ...toFullProfile(p as any), tags: theirTags, myTags: isMe ? null : myTags }} width={contentW} like={isMe ? null : likeChip} balanceChip={isMe ? null : balanceChip} balanceSide={sideOfChip(myBalance?.question, balanceChip ?? '')} onNameY={(y) => { nameY.current = y; }} />
+          <MatchProfile p={{ ...toFullProfile(p as any), tags: theirTags, myTags: isMe ? null : myTags, userId, onTagLetter: isMe ? undefined : onTagLetter, tagLetter }} width={contentW} like={isMe ? null : likeChip} balanceChip={isMe ? null : balanceChip} balanceSide={sideOfChip(myBalance?.question, balanceChip ?? '')} onNameY={(y) => { nameY.current = y; }} />
         </View>
       </ScrollView>
 
@@ -329,7 +373,7 @@ export function FriendDetail({
       {showActions && (
         <FloatingActions bottom={fabBottom}>
           <HeartFab state={heartState} disabled={interestFlow.isPending} onPress={onLike} />
-          <LetterFab state={letterBtn} onPress={onLetter} />
+          <LetterFab state={letterBtn} onPress={() => onLetter()} />
         </FloatingActions>
       )}
 

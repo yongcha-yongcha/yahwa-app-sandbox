@@ -92,7 +92,7 @@ export function ChatRoom({
     ? room?.chat_members?.find((m) => m.user_id !== myUid)?.user_id
     : undefined;
   function onMore() {
-    if (peerId) { previewActions.openReport({ kind: 'user', id: peerId, userId: peerId }); return; }
+    if (peerId) { previewActions.openReport({ kind: 'user', id: peerId, userId: peerId, contextKind: 'room', contextId: roomId }); return; }
     confirmLeave();
   }
 

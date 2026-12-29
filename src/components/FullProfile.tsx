@@ -16,7 +16,7 @@ import { VerificationDialog, CertDialog, type Credential, type VerificationTarge
 import { LS, profileInk, pressFx, exactColor, keepAll } from './affinity/ui';
 import { FactIcon, type FactIconName } from './entry/art';
 import { SIDO, subRegions } from './entry/profileOptions';
-import { ProfileHashtags } from './profile/Hashtags';
+import { ProfileHashtags, type TagLetterState } from './profile/Hashtags';
 import { originalPhoto } from '../lib/img';
 import { useThemeTick } from '../lib/theme';
 
@@ -24,6 +24,9 @@ export type FullProfileData = {
   nickname: string;
   tags?: string[] | null;        // 나를 담은 해시태그(0200) — 고른 사람만
   myTags?: string[] | null;      // 보는 사람의 태그 — 있으면 일치하는 태그를 진하게(내 프로필은 비운다)
+  onTagLetter?: (prefill: string) => void;  // 남의 프로필 — 태그 시트의 편지 버튼(12-19)
+  userId?: string;
+  tagLetter?: TagLetterState;      // 이 사람과의 편지 상태 — 태그 시트 버튼이 바뀐다
   age?: number | null;
   region?: string | null;
   mbti?: string | null;
@@ -355,7 +358,7 @@ export const MatchProfile = memo(function MatchProfile({ p, width, like, balance
           ))}
         </View>
       )}
-      {!!p.tags?.length && <ProfileHashtags tags={p.tags} mine={p.myTags} />}
+      {!!p.tags?.length && <ProfileHashtags tags={p.tags} mine={p.myTags} person={p.onTagLetter ? { id: p.userId ?? '', nickname: p.nickname, extras: p.extras ?? [], letter: p.tagLetter ?? 'none', onLetter: p.onTagLetter } : undefined} />}
       {blocks}
       <CertDialog open={certOpen} name={p.nickname} basic={p.basicVerified} credentials={p.credentials} onClose={() => setCertOpen(false)} />
     </View>

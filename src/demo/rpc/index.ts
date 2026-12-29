@@ -6,9 +6,10 @@ import * as letters from './letters';
 import * as community from './community';
 import * as my from './my';
 import * as topics from './topics';
+import * as home from './home';
 
 // 뒤에 있는 영역이 같은 이름을 덮어쓴다
-const AREAS = () => [affinity, letters, community, my, topics];
+const AREAS = () => [affinity, letters, community, my, topics, home];
 
 export function findRpc(name: string): ((args: any) => any) | undefined {
   let found: ((args: any) => any) | undefined;
@@ -16,6 +17,6 @@ export function findRpc(name: string): ((args: any) => any) | undefined {
   return found;
 }
 export function allScenarios() {
-  return [letters, affinity, community, my].flatMap((a) => (a as any).scenarios ?? []);
+  return [letters, affinity, home, community, my].flatMap((a) => (a as any).scenarios ?? []);
 }
 export function demoControls(): any { return (affinity as any).controls ?? {}; }

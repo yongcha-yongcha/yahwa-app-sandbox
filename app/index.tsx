@@ -44,6 +44,7 @@ import { RegionRecheck } from '../src/components/entry/RegionRecheck';
 import { regionNeedsRecheck } from '../src/components/entry/profileOptions';
 import { ProfileFillRecheck } from '../src/components/entry/ProfileFillRecheck';
 import { profileLacks } from '../src/lib/profileFill';
+import { useMyHashtags } from '../src/lib/hashtags';
 import { SuspendedCard } from '../src/components/affinity/HomeCards';
 import { useMyLetters, letterState } from '../src/lib/letters';
 import { registerAppNav, type AppNavTarget } from '../src/lib/appNav';
@@ -188,6 +189,7 @@ export default function Index() {
   const [friendUserId, setFriendUserId] = useState<string>('');
   const [groupProfileUserId, setGroupProfileUserId] = useState<string | null>(null);  // 모임 프로필 열람 대상
   const [friendFreeView, setFriendFreeView] = useState(false);
+  const [friendFeedView, setFriendFeedView] = useState(false);
   const [loungePostId, setLoungePostId] = useState<string>('p01');
   const [chatRoomId, setChatRoomId] = useState<string>('');
   // 모임 내부 탭(모임/채팅) — 오버레이는 탭바까지 언마운트하므로 state를 여기 둬야
@@ -239,7 +241,9 @@ export default function Index() {
   useEffect(() => registerAppNav((t) => {
     if (t.kind === 'letterCompose') { setComposeArgs(t); pushOverlay('letterCompose'); }
     else if (t.kind === 'letterDetail') { setLetterDetailId(t.letterId); pushOverlay('letterDetail'); }
-    else if (t.kind === 'friend') { setFriendFreeView(!!t.free); setFriendUserId(t.userId); pushOverlay('friendDetail'); }
+    // 글을 닫으면 익명 이야기 탭이 보이게 — 탭을 먼저 바꾸고 글을 겹쳐 연다(12-19)
+    else if (t.kind === 'loungePost') { backStack.current = []; setTab('lounge'); setLoungePostId(t.postId); setOverlay('loungeDetail'); }
+    else if (t.kind === 'friend') { setFriendFreeView(!!t.free); setFriendFeedView(!!t.feed); setFriendUserId(t.userId); pushOverlay('friendDetail'); }
     else if (t.kind === 'matchPrefs') pushOverlay('matchPrefs');
     else if (t.kind === 'letters') { backStack.current = []; setOverlay(null); setTab('letters'); }
     else if (t.kind === 'place') pushOverlay('place');
@@ -549,11 +553,13 @@ export default function Index() {
   // 사는 곳이 '서울 / 기타' · 시·도만인 예전 회원은 다시 고를 때까지 RegionRecheck(11-27). 저장 직후엔 서버 재조회를 기다리지 않는다
   const [regionFixed, setRegionFixed] = useState(false);
   const needRegion = !PREVIEW_FROM_ENV && !!me && !regionFixed && regionNeedsRecheck(me.region);
-  // 프로필을 완성한 예전 회원 중 사진 2장 · 이야기 2장이 안 되면 채울 때까지 ProfileFillRecheck(11-30).
+  // 프로필을 완성한 예전 회원 중 사진 2장 · 이야기 3장 · 해시태그 3개가 안 되면 채울 때까지 ProfileFillRecheck(11-30 · 12-18).
   // 서버 값과 로컬(저장 직후 바로 바뀜)이 둘 다 모자랄 때만 막는다 — 저장하면 재조회를 기다리지 않고 풀린다
   const [fillOpen, setFillOpen] = useState(false);
-  const lackServer = profileLacks({ photos: me?.photos, ideal: me?.intro_want, extras: me?.extra_answers });
-  const lackLocal = profileLacks({ photos: myProfile.photos, ideal: myProfile.introWant, extras: myProfile.extraAnswers });
+  // 12-18 — 해시태그 3개도 기준에 든다(표 0200 전이거나 읽는 중이면 세지 않음)
+  const myTags = useMyHashtags().data;
+  const lackServer = profileLacks({ photos: me?.photos, ideal: me?.intro_want, extras: me?.extra_answers, tags: myTags });
+  const lackLocal = profileLacks({ photos: myProfile.photos, ideal: myProfile.introWant, extras: myProfile.extraAnswers, tags: myTags });
   const needFill = !PREVIEW_FROM_ENV && !!me && !!me.profile_completed && lackServer.lacking && lackLocal.lacking;
   const entryScreen = (!session && (!!authPrompt || !!welcome)) || authHold || introFinishing
     || (!!session && (PREVIEW_FROM_ENV
@@ -729,7 +735,7 @@ export default function Index() {
         </SafeAreaView>
       ) : (
         <SafeAreaView style={{ flex: 1, backgroundColor: colors.bg }} edges={['top', 'bottom']}>
-          <ProfileFillRecheck photos={lackLocal.photos} stories={lackLocal.stories} onFill={() => setFillOpen(true)} />
+          <ProfileFillRecheck photos={lackLocal.photos} stories={lackLocal.stories} tags={lackLocal.tags} onFill={() => setFillOpen(true)} />
         </SafeAreaView>
       );
     }
@@ -901,6 +907,7 @@ export default function Index() {
           mode={composeArgs.mode}
           letterId={composeArgs.letterId}
           invitedReply={composeArgs.invitedReply}
+          prefill={composeArgs.prefill}
           onBack={popOverlay}
           onSent={popOverlay}
         />
@@ -938,6 +945,7 @@ export default function Index() {
         <FriendDetail
           userId={friendUserId}
           freeView={friendFreeView}
+          feedView={friendFeedView}
           onBack={popOverlay}
         />
       </SafeAreaView>

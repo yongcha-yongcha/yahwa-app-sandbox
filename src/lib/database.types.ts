@@ -237,6 +237,11 @@ export type Database = {
           detail: string | null;
           resolved: boolean;
           created_at: string;
+          context_kind: 'room' | 'message' | 'post' | 'comment' | null;
+          context_id: string | null;
+          resolution: 'suspended' | 'photo_request' | 'warned' | 'dismissed' | 'handled' | null;
+          resolved_by: string | null;
+          resolved_at: string | null;
         };
         Insert: {
           reporter_id: string;
@@ -244,6 +249,8 @@ export type Database = {
           target_id: string;
           reason: string;
           detail?: string | null;
+          context_kind?: 'room' | 'message' | 'post' | 'comment' | null;
+          context_id?: string | null;
         };
         Update: { resolved?: boolean };
         Relationships: [];

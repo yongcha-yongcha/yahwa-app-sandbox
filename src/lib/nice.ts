@@ -7,7 +7,8 @@ import * as WebBrowser from 'expo-web-browser';
 import { supabase } from './supabase';
 import { apiOrigin } from './apiOrigin';
 
-export type NiceOutcome = 'ok' | 'duplicate' | 'age' | 'failed' | 'canceled' | 'blocked' | 'unavailable';
+// fallback = 업체 장애라고 서버(nice-start)가 판단함 → 직접 입력 가입으로. 휴대폰 네트워크 오류는 unavailable(전환 안 함)
+export type NiceOutcome = 'ok' | 'duplicate' | 'age' | 'failed' | 'canceled' | 'blocked' | 'unavailable' | 'fallback';
 export type MyIdentity = { birth_year: number; birth_month: number; birth_day: number; gender: 'F' | 'M'; phone: string };
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -21,17 +22,23 @@ async function status(rn: string): Promise<string> {
 async function start(platform: 'web' | 'native'): Promise<{ authUrl: string; rn: string } | NiceOutcome> {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) return 'failed';
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 20_000);   // 서버는 길어도 10초 안에 답한다 — 그보다 늦으면 휴대폰 쪽 연결 문제
   try {
     const res = await fetch(`${apiOrigin()}/api/nice-start`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
       body: JSON.stringify({ platform }),
+      signal: ctrl.signal,
     });
     const j = await res.json().catch(() => null);
     if (j?.ok && j.auth_url && j.request_no) return { authUrl: j.auth_url, rn: j.request_no };
+    if (j?.fallback === true) return 'fallback';
     return j?.reason === 'not_configured' || j?.reason === 'nice_unavailable' ? 'unavailable' : 'failed';
   } catch {
     return 'unavailable';
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -95,7 +102,7 @@ export async function applyMyIdentity(): Promise<void> {
   if (error) throw new Error(error.message);
 }
 
-export const NICE_MESSAGES: Record<Exclude<NiceOutcome, 'ok'>, string> = {
+export const NICE_MESSAGES: Record<Exclude<NiceOutcome, 'ok' | 'fallback'>, string> = {
   duplicate: '이미 야화에 가입된 분이에요. 처음 가입한 계정으로 로그인해 주세요.',
   age: '야화는 만 19세~45세만 가입할 수 있어요.',
   failed: '본인인증을 마치지 못했어요. 다시 시도해 주세요.',

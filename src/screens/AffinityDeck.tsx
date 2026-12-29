@@ -1,6 +1,6 @@
 // 야화 — 인연 홈의 오늘의 인연 (리뉴얼 1120 · 시안 #discovery, spec-dating §3.1)
 // · useTodayDeck: 오늘의 인연은 서버가 고른다(get_my_deck). 정오(KST)마다 새 배치, 12·15·18·21시에 두 명씩 열린다.
-// · AffinityDeckTab: 한 장씩 넘기는 카드 줄 + 아래 버튼 줄. 홈에서 카드를 열면(흐림 걷힘) deck_reveals에 남기고,
+// · AffinityDeckTab: 세로 피드(12-18 시안) — 오늘의 밸런스 · 시간대별 2열 카드 · 아래 섹션들. 홈에서 카드를 열면(흐림 걷힘) deck_reveals에 남기고,
 //   한 번 더 눌러 프로필에 들어가면 열람 기록(8명 모두 읽기 · 보너스 판정)이 남는다. 호감 · 편지는 프로필 안에서만 보낸다.
 import React, { useEffect, useMemo, useState } from 'react';
 import { View, AppState, useWindowDimensions } from 'react-native';
@@ -21,16 +21,17 @@ import { markViewed } from '../lib/viewed';
 import { useMyLetters } from '../lib/letters';
 import { usePairs } from '../lib/pairs';
 import type { FriendProfile } from '../lib/api';
-import { DiscoveryDeck, type BalanceProps, type DiscoveryPerson, type PendingCard, type Relation } from '../components/affinity/DiscoveryGrid';
-import { sideOfChip, useBalanceChips, useBalanceEverPicked, useMyBalance, usePickBalance } from '../lib/balance';
-import { useMyHashtags } from '../lib/hashtags';
+import { type BalanceProps, type DiscoveryPerson, type PendingCard, type Relation } from '../components/affinity/DiscoveryGrid';
+import { BalanceFeedCard, BalanceIntroCard, TodaySection } from '../components/affinity/feed/TodayGrid';
+import { HomeFeedBody } from '../components/affinity/feed/HomeFeedBody';
+import { sideOfChip, useBalanceChips, useMyBalance, usePickBalance } from '../lib/balance';
 import { setBalanceOpened, useBalanceOpened } from '../components/affinity/balance/state';
 import { RestingCard } from '../components/affinity/HomeCards';
 import { useHiddenIds } from '../components/affinity/hidden';
 import { markDeckViewed, useDeckViewedIds } from '../components/affinity/deckViewed';
 import { markRevealed, useRevealedIds } from '../components/affinity/revealed';
 import { regionText } from '../components/FullProfile';
-import { BottomSheet, BreathingDots, LeafCostCard, SheetButtons, SheetHeader, T, useTabBarClearance } from '../ui';
+import { BottomSheet, BreathingDots, LeafCostCard, SheetButtons, SheetHeader, T } from '../ui';
 
 // ── 오늘의 인연 배치 — 덱 화면과 상세의 이전/다음이 같은 순서를 쓴다 ──────────
 // 정오(KST)에 배치가 바뀌고 12·15·18·21시에 두 명씩 열린다. 순서·고정 규칙은 src/lib/deck.ts.
@@ -108,13 +109,15 @@ const deckClaimTried = new Set<string>();
 const deckClaimPending = new Set<string>();   // 요청 중 — 응답을 받은 뒤에만 Tried에 남긴다(통신 실패면 다시 청구)
 let deckOpened = { key: '', ids: new Set<string>() };
 
-export function AffinityDeckTab({ onOpenProfile, onOpenVisibility, onOpenCharge }: {
+export function AffinityDeckTab({ onOpenProfile, onOpenVisibility, onOpenCharge, header, scrollToTop }: {
   onOpenProfile?: (userId: string) => void; onOpenVisibility?: () => void; onOpenCharge?: () => void;
+  header?: React.ReactNode;        // 인연 홈 머리(날짜 · 인연 홈 · 리프 · 추천 설정) — 피드와 함께 스크롤된다
+  scrollToTop?: () => void;        // '밸런스 고르러 가기' — 맨 위 밸런스 카드로
 }) {
   const me = usePreview(previewSelectors.myProfile);
   // 훅 순서가 바뀌지 않게 바깥에서 분기한다
   if (me?.affinityDeckPaused || me?.affinityHidden) return <RestingCard onOpenVisibility={onOpenVisibility} />;
-  return <DeckInner onOpenProfile={onOpenProfile} onOpenCharge={onOpenCharge} />;
+  return <DeckInner onOpenProfile={onOpenProfile} onOpenCharge={onOpenCharge} header={header} scrollToTop={scrollToTop} />;
 }
 
 // 한 번에 더 소개받는 수 · 가격 — 문구("N명 더 소개받기")와 숫자가 한 곳에서 나오게 묶어 둔다(리프 정책이 바뀌면 여기만)
@@ -127,7 +130,7 @@ function sceneOf(p: FriendProfile): string | null {
   return t || null;
 }
 
-function DeckInner({ onOpenProfile, onOpenCharge }: { onOpenProfile?: (userId: string) => void; onOpenCharge?: () => void }) {
+function DeckInner({ onOpenProfile, onOpenCharge, header, scrollToTop }: { onOpenProfile?: (userId: string) => void; onOpenCharge?: () => void; header?: React.ReactNode; scrollToTop?: () => void }) {
   const myUid = getCurrentUserId();
   const isGuest = !myUid;
   const leaf = usePreview(previewSelectors.leafBalance);
@@ -138,8 +141,7 @@ function DeckInner({ onOpenProfile, onOpenCharge }: { onOpenProfile?: (userId: s
   const lettersQ = useMyLetters();
   const pairs = usePairs();
   const { width: winW } = useWindowDimensions();
-  const [box, setBox] = useState({ w: 0, h: 0 });
-  const gnbSpace = useTabBarClearance(0);
+  const [boxW, setBoxW] = useState(0);
 
   // 홈에서 연 카드(deck_reveals) + 이번 배치에 프로필까지 본 사람(기기 기록 — 8명 모두 읽기 · 보너스 판정용)
   const revealedIds = useRevealedIds(myUid, batchK);
@@ -253,11 +255,7 @@ function DeckInner({ onOpenProfile, onOpenCharge }: { onOpenProfile?: (userId: s
   const bal = myBalance.data ?? null;
   const pickMut = usePickBalance(batchK);
   const balanceOpenedLocal = useBalanceOpened(batchK);
-  // 한 번도 답하지 않은 사람에게만 '왼쪽에 오늘의 밸런스가 있어요' 말풍선(답하면 다시 안 뜬다)
-  const everPicked = useBalanceEverPicked(bal);
-  // 해시태그 안내 — 표(0200)가 있고 아직 하나도 안 고른 사람(안내를 닫았는지는 덱이 기기 기록으로 본다)
-  const myTags = useMyHashtags().data;
-  // 밸런스로 소개받은 사람 — 오늘의 인연 목록 뒤에 붙인다(DiscoveryDeck이 1번 칸으로 옮긴다)
+  // 밸런스로 소개받은 사람 — 오늘의 인연 목록 뒤에 붙인다(화면에서는 밸런스 카드 아래에 따로 그린다)
   const deckAll = useMemo<FriendProfile[]>(() => {
     const intro = bal?.profile;
     if (!intro || hiddenIds.has(intro.user_id) || deck.some((p) => p.user_id === intro.user_id)) return deck;
@@ -305,6 +303,16 @@ function DeckInner({ onOpenProfile, onOpenCharge }: { onOpenProfile?: (userId: s
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [deckAll, batch, pairs, letters, revealedIds, viewedIds, isGuest, chips, bal?.chip, bal?.question]);
 
+  // 밸런스로 소개받은 사람 — 밸런스 카드 바로 아래 가로 카드로 따로 보여 준다(12시 묶음에 넣지 않는다)
+  const balanceIntro = useMemo(() => people.find((p) => p.extra === 'balance') ?? null, [people]);
+  // 고른 뒤 흐린 얼굴 다섯 — 가운데가 소개받은 사람
+  const balanceFaces = useMemo(() => {
+    const intro = people.find((p) => p.extra === 'balance');
+    if (!intro?.photo) return [];
+    const others = people.filter((p) => p.photo && p.id !== intro.id).map((p) => thumbUrl(p.photo, 96) ?? (p.photo as string)).slice(0, 4);
+    return [...others.slice(0, 2), thumbUrl(intro.photo, 96) ?? intro.photo, ...others.slice(2)];
+  }, [people]);
+
   const [, bm, bd] = batchK.split('-');
   const balance: BalanceProps | undefined = bal ? {
     q: bal.question,
@@ -318,52 +326,45 @@ function DeckInner({ onOpenProfile, onOpenCharge }: { onOpenProfile?: (userId: s
     onPick: (k) => pickMut.mutate(k, { onError: () => previewActions.showToast('잠시 후 다시 시도해주세요', 2200) }),
   } : undefined;
 
-  // 카드 높이(Home Fit) — 버튼 줄(12 + 52 + 12 + 16)과 하단 메뉴를 뺀 높이 전부. 폭의 1.65배까지만(남으면 그 사이 가운데)
-  const w = box.w || winW;
-  const cardW = Math.max(240, w - 60);
-  const avail = box.h - 92 - gnbSpace;
-  const cardH = Math.round(Math.min(cardW * 1.65, Math.max(avail, 320)));
-  const topGap = Math.max(0, Math.round((avail - cardH) / 2));
+  const w = Math.min(boxW || winW, 600);
+  const empty = deck.length === 0 && pending.length === 0 && gone.length === 0;
 
   return (
-    <View style={{ flex: 1 }} onLayout={(e) => { const { width, height } = e.nativeEvent.layout; if (Math.abs(width - box.w) > 0.5 || Math.abs(height - box.h) > 0.5) setBox({ w: width, h: height }); }}>
+    <View onLayout={(e) => { const width = e.nativeEvent.layout.width; if (Math.abs(width - boxW) > 0.5) setBoxW(width); }}>
       {/* 지인 차단 동의 — 최초 1회만 모달로 묻는다 */}
       <ContactBlockAutoPrompt />
-      {isLoading || !box.h ? (
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingBottom: gnbSpace }}><BreathingDots /></View>
-      ) : deck.length === 0 && pending.length === 0 && gone.length === 0 ? (
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 30, paddingBottom: gnbSpace }}>
+      {header}
+      {/* 오늘의 밸런스 — 머리 바로 아래, 오늘의 인연과 회색 띠 없이 이어진다 */}
+      {!!balance && <BalanceFeedCard b={balance} faces={balanceFaces} />}
+      {!!balance && !!balanceIntro && <BalanceIntroCard p={balanceIntro} onReveal={reveal} onProfile={openProfile} />}
+      {isLoading ? (
+        <View style={{ height: 240, alignItems: 'center', justifyContent: 'center' }}><BreathingDots /></View>
+      ) : empty ? (
+        <View style={{ paddingVertical: 48, paddingHorizontal: 30 }}>
           <T v="body2Reading" color={colors.sub} center>{prefsActive
             ? '나의 취향에 맞는 인연이 아직 없어요.\n오른쪽 위 취향 설정에서 조건을 넓혀 보세요.'
             : '지금은 볼 수 있는 인연이 없어요.'}</T>
         </View>
       ) : (
-        <View style={{ paddingTop: topGap }}>
-          <DiscoveryDeck
-            people={people}
-            pending={pending}
-            gone={gone.map((slot) => ({ slot, hour: SLOT_HOURS[Math.floor(slot / 2)] }))}
-            onReplaceGone={(slot) => replaceMut.mutate(slot)}
-            balance={balance}
-            balanceTip={everPicked === false}
-            hashtagTip={Array.isArray(myTags) && myTags.length === 0 && !myBalance.isLoading}
-            replacing={replaceMut.isPending ? replaceMut.variables ?? null : null}
-            batchKey={batchK}
-            width={w}
-            cardHeight={cardH}
-            onReveal={reveal}
-            onProfile={openProfile}
-            onLetter={(letterId) => appNav({ kind: 'letterDetail', letterId })}
-            onPending={(h) => previewActions.showToast(`${h}시에 만날 수 있어요.`, 2200)}
-            more={{
-              count: EXTRA_COUNT,
-              done: paidExtraIds.size > 0,
-              busy: buyExtraMut.isPending,
-              onMore: askExtra,
-            }}
-          />
-        </View>
+        <TodaySection
+          people={people}
+          pending={pending}
+          gone={gone.map((slot) => ({ slot, hour: SLOT_HOURS[Math.floor(slot / 2)] }))}
+          onReplaceGone={(slot) => replaceMut.mutate(slot)}
+          replacing={replaceMut.isPending ? replaceMut.variables ?? null : null}
+          width={w}
+          onReveal={reveal}
+          onProfile={openProfile}
+          onLetter={(letterId) => appNav({ kind: 'letterDetail', letterId })}
+          more={{
+            count: EXTRA_COUNT,
+            done: paidExtraIds.size > 0,
+            busy: buyExtraMut.isPending,
+            onMore: askExtra,
+          }}
+        />
       )}
+      {!isGuest && <HomeFeedBody myChip={bal?.chip ?? null} onPickBalance={() => scrollToTop?.()} />}
 
       {/* 더 소개받기 확인(시안 §3.2) — 리프가 모자라면 충전으로 */}
       <BottomSheet open={extraOpen} onClose={() => setExtraOpen(false)} dismissable={!buyExtraMut.isPending}>

@@ -8,6 +8,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { colors } from '../../tokens';
 import { previewActions } from '../../lib/previewStore';
 import { blockUser, reportContent } from '../../lib/api';
+import { REPORT_REASONS, reportDetailRequired } from '../../lib/reportReasons';
 import { useMyProfileExchanges } from '../../lib/hooks';
 import { releaseProfileExchange } from '../../lib/communityApi';
 import { BottomSheet, FadeIn, Icon, SheetButtons, SheetDivider, SheetHeader, SheetRow } from '../../ui';
@@ -18,7 +19,6 @@ import { RIcons } from './icons';
 import { hideProfile, unhideProfile } from './hidden';
 
 export type MenuTarget = { userId: string; nickname: string; photo?: string | null; meta?: string };
-const REASONS = ['부적절한 사진', '허위 프로필 · 사칭', '욕설 · 불쾌한 표현', '광고 · 금전 요구', '기타'];
 type Step = 'menu' | 'report' | 'block' | 'release';
 
 export function PersonSheet({ target, open, onClose, onLeave, canHide }: {
@@ -47,10 +47,10 @@ export function PersonSheet({ target, open, onClose, onLeave, canHide }: {
     });
   }
   async function report() {
-    if (!reason || busy) return;
+    if (!reason || busy || (reportDetailRequired(reason) && !detail.trim())) return;
     setBusy(true);
     try {
-      const extra = reason === '기타' ? detail.trim() : '';
+      const extra = detail.trim();
       await reportContent({ targetKind: 'profile', targetId: target.userId, reason, ...(extra ? { detail: extra } : null) });
       onClose();
       previewActions.showToast('신고를 접수했어요. 확인하고 알려 드릴게요.', 2400);
@@ -133,7 +133,7 @@ export function PersonSheet({ target, open, onClose, onLeave, canHide }: {
           <View style={{ paddingTop: 16 }}>
             <SheetHeader title="어떤 점이 불편했나요?" desc={`신고한 내용은 ${name} 님에게 알리지 않아요.`} />
             <View accessibilityRole="radiogroup" style={{ marginHorizontal: -8, marginBottom: 16 }}>
-              {REASONS.map((r) => {
+              {REPORT_REASONS.map((r) => {
                 const on = reason === r;
                 return (
                   <Pressable key={r} onPress={() => setReason(r)} accessibilityRole="radio" accessibilityState={{ selected: on }} style={({ pressed }) => ({ height: 48, paddingHorizontal: 8, borderRadius: 12, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: pressed ? colors.bgSoft : 'transparent' })}>
@@ -143,14 +143,15 @@ export function PersonSheet({ target, open, onClose, onLeave, canHide }: {
                 );
               })}
             </View>
-            {reason === '기타' && (
+            {/* 메모는 모든 사유에 — 기타만 필수(1220) */}
+            {!!reason && (
               <TextInput
-                value={detail} onChangeText={setDetail} multiline maxLength={300} placeholder="조금 더 알려 주세요 (선택)" placeholderTextColor={colors.chevron}
+                value={detail} onChangeText={setDetail} multiline maxLength={300} placeholder={reportDetailRequired(reason) ? '어떤 점이 불편했는지 적어 주세요 (필수)' : '조금 더 알려 주세요 (선택)'} placeholderTextColor={colors.chevron}
                 accessibilityLabel="신고 상세 내용"
                 style={{ height: 76, marginTop: -8, marginBottom: 16, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.paper, fontSize: 14, lineHeight: 21, color: colors.text, textAlignVertical: 'top' }}
               />
             )}
-            <SheetButtons cancelLabel="이전" onCancel={back} confirmLabel="신고하기" confirmVariant="danger" disabled={!reason} loading={busy} onConfirm={report} />
+            <SheetButtons cancelLabel="이전" onCancel={back} confirmLabel="신고하기" confirmVariant="danger" disabled={!reason || (reportDetailRequired(reason) && !detail.trim())} loading={busy} onConfirm={report} />
           </View>
         )}
       </FadeIn>

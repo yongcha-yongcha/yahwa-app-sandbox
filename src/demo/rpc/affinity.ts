@@ -5,7 +5,7 @@ import {
   table, insertRows, updateRows, deleteRows, uid, requireUid, me, userById, now, nowIso, touch,
   onRowChange, DemoError, ME_ID, type Row,
 } from '../db';
-import { PEOPLE } from '../people';
+import { PEOPLE, SPARE_IDS } from '../people';
 import { fullMeFields, myHeartRows, ALL_GUIDES_SEEN, manAge } from '../seed/users';
 import type { Scenario } from '../scenario';
 import type { BalanceQuestion, BalanceSide } from '../../components/affinity/balance/content';
@@ -170,6 +170,23 @@ function seenDates(): Map<string, string> {
   table('friend_deck_extras').filter((r) => r.user_id === ME_ID).forEach((r) => add(r.profile_id, r.day));
   return m;
 }
+// 피드 전체가 무료인 회원 — 여성 회원은 가림도 과금도 없다(0208)
+export const feedFreeAll = () => me()?.gender === 'F';
+// 피드에서 리프 없이 열리는 사람(0208) — 오늘 열어 본 사람 · 오늘 밸런스로 소개받은 사람 · 리프로 연 지 7일 이내.
+// 실제는 오늘 소개받은 사람 전부와 최근 7일 안에 호감 · 편지를 주고받은 사람도 무료다. 시연판은 가짜 인물 대부분이
+// 오늘의 인연 · 편지로 얽혀 있어 그러면 거의 다 무료가 되므로, 그 둘은 뺐다(가림과 리프 확인 창을 볼 수 있게)
+export function feedFreeIds(): Set<string> {
+  const batch = batchDate();
+  const since = now() - 7 * 24 * HOUR;
+  const mine = (t: string) => table(t).filter((r) => r.user_id === ME_ID);
+  return new Set<string>([
+    ...mine('friend_views').filter((r) => r.viewed_on >= batch),
+    ...mine('deck_views').filter((r) => r.batch_date >= batch),
+    ...mine('deck_reveals').filter((r) => r.batch_date >= batch),
+    ...mine('balance_picks').filter((r) => r.day >= batch && r.profile_id),
+    ...mine('home_feed_unlocks').filter((r) => Date.parse(r.created_at) >= since),
+  ].map((r) => r.profile_id));
+}
 const norm = (s: string) => String(s ?? '').replace(/\s+/g, '');
 const LEGACY_REGIONS = ['서울/강남', '서울/성동', '서울/마포', '서울/송파', '경기/수원', '경기/용인', '경기/성남', '경기/화성'];
 function regionMatch(region: string | null, wanted: string[]): boolean {
@@ -226,7 +243,8 @@ function rankedCandidates(batch: string, fillWithExchanged = false): string[] {
     .map((c) => c.id);
 }
 function pickBatch(batch: string): string[] {
-  const ranked = rankedCandidates(batch, true);
+  // 추가 소개 전용 인물(people.ts spare)은 오늘의 인연 8명에 넣지 않는다
+  const ranked = rankedCandidates(batch, true).filter((id) => !SPARE_IDS.has(id));
   const mine = uid() ? me() : undefined;
   // 비회원·가입 첫날은 추천 프로필 1~3명을 앞에
   const firstDay = !mine || kstDate(Date.parse(mine.created_at)) === kstDate();
@@ -395,6 +413,19 @@ export const rpc: Record<string, (args: any) => any> = {
     if (seen.size < RULE.deckSize) return { granted: false, reason: 'not_viewed', seen: seen.size };
     const ok = grantMission('deck_read', RULE.missionDeckRead);
     return { granted: ok, amount: ok ? RULE.missionDeckRead : 0 };
+  },
+
+  // 피드에서 연 프로필(0204 → 0208) — 무료 대상이 아니면 리프 10. 하루 10명 계산에 들어가지 않는다
+  unlock_feed_profile: ({ p_profile_id, p_pay }: { p_profile_id: string; p_pay?: boolean }) => {
+    const cost = 10;
+    const free = { needs_payment: false, charged: 0, cost };
+    if (!p_profile_id || p_profile_id === ME_ID || !userById(p_profile_id)) return free;
+    if (feedFreeAll() || feedFreeIds().has(p_profile_id)) return free;
+    if (!p_pay) return { needs_payment: true, charged: 0, cost };
+    chargeLeaf(cost, 'feed_profile_unlock', { feature: 'feed_profile_unlock', profile_id: p_profile_id });
+    deleteRows('home_feed_unlocks', (r) => r.user_id === ME_ID && r.profile_id === p_profile_id);
+    insertRows('home_feed_unlocks', { user_id: ME_ID, profile_id: p_profile_id, created_at: nowIso() });
+    return { needs_payment: false, charged: cost, cost };
   },
 
   // 상세 열람 기록 — 하루 10명 무료, 넘으면 needs_payment → 리프 100
@@ -622,7 +653,7 @@ function upsertCredential(kind: string, label0: string, extra: Row, kinds: strin
 function clearMyAffinity() {
   deleteRows('interests', (i) => i.sender_id === ME_ID || i.receiver_id === ME_ID);
   deleteRows('notifications', (n) => n.user_id === ME_ID && n.kind === 'interest');
-  for (const t of ['friend_views', 'deck_batches', 'deck_reveals', 'deck_views', 'friend_deck_extras', 'mind_photo_unlocks', 'balance_picks']) deleteRows(t, (r) => r.user_id === ME_ID);
+  for (const t of ['friend_views', 'deck_batches', 'deck_reveals', 'deck_views', 'friend_deck_extras', 'mind_photo_unlocks', 'balance_picks', 'home_feed_unlocks']) deleteRows(t, (r) => r.user_id === ME_ID);
 }
 // 처음 상태의 마음함(HEART_PLAN)을 지금 성별에 맞게 다시 깐다 — 미션 보상이 붙지 않게 표에 바로 넣는다
 function reseedMyHearts(gender: 'M' | 'F') {
@@ -678,7 +709,7 @@ export const controls = {
 // ── 시연도구 '상황 만들기' ─────────────────────────────────────────────────
 function oppositePeople(): Row[] {
   const g = opposite(me()?.gender) ?? 'F';
-  return PEOPLE.filter((p) => p.gender === g).map((p) => userById(p.id)).filter((u): u is Row => !!u && !!u.profile_completed);
+  return PEOPLE.filter((p) => p.gender === g && !p.spare).map((p) => userById(p.id)).filter((u): u is Row => !!u && !!u.profile_completed);
 }
 function receiveHeart(from: Row) {
   const at = nowIso();

@@ -82,7 +82,7 @@ type State = {
   feedMessages: Record<string, ChatBubble[]>;  // roomKey → msgs
   comments: Record<string, CommentRow[]>;  // postId → 추가 댓글
   loungeLikes: Record<string, number>;  // postId → +N
-  reportSheetTarget: { kind: 'user' | 'profile' | 'post' | 'comment' | 'message'; id: string; userId?: string } | null;
+  reportSheetTarget: { kind: 'user' | 'profile' | 'post' | 'comment' | 'message'; id: string; userId?: string; contextKind?: 'room' | 'message' | 'post' | 'comment'; contextId?: string } | null;
   toast: string | null;
   paywall: { open: boolean; needed: number; reason: string } | null;
   pendingCharge: boolean;  // 전역 Paywall→충전 화면 이동 인텐트 (app/index.tsx가 소비)

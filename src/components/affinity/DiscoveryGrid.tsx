@@ -311,7 +311,7 @@ const BLOBS = [
   { c: palette.gold[200], a: 0.9, x: -0.1, y: -0.18, from: [0, 0, 0.95], to: [0.28, -0.3, 1.15], ms: 9350, anchor: 'bl' },
   { c: palette.sage[300], a: 0.85, x: -0.18, y: -0.08, from: [0, 0, 1.05], to: [-0.26, -0.24, 0.9], ms: 12650, anchor: 'br' },
 ] as const;
-const Blobs = memo(function Blobs({ w, live, strength }: { w: number; live: boolean; strength: number }) {
+export const Blobs = memo(function Blobs({ w, live, strength }: { w: number; live: boolean; strength: number }) {
   const d = Math.round(w * 0.82);
   const vs = useRef(BLOBS.map(() => new Animated.Value(0))).current;
   useEffect(() => {
@@ -563,8 +563,8 @@ function GoneCardView({ busy, onReplace, onFocus }: { busy: boolean; onReplace: 
 // ── 아래 버튼 줄 ── 아이콘은 글자(15) 높이에 맞춘다: 하트 칸 24(그림 폭 14) · 두 하트 28 · 체크 · 봉투 20 (12-12 "하트가 작다" 피드백)
 // 하트 그림은 칸 중심보다 아래에 있고 끝이 뾰족해 글자 밑선 아래로 내려와 보인다 — 1 올려 맞춘다(12-12)
 const HEART_UP = { transform: [{ translateY: -1 }] };
-type PillDef = { key: string; label: string; tone: 'white' | 'rose' | 'blue'; icon?: (color: string) => React.ReactNode; right?: boolean; onPress: () => void; a11y: string };
-function pillsFor(p: DiscoveryPerson, onProfile: (id: string) => void, onLetter: (id: string) => void): PillDef[] {
+export type PillDef = { key: string; label: string; tone: 'white' | 'rose' | 'blue'; icon?: (color: string) => React.ReactNode; right?: boolean; onPress: () => void; a11y: string };
+export function pillsFor(p: DiscoveryPerson, onProfile: (id: string) => void, onLetter: (id: string) => void): PillDef[] {
   const r = p.relation;
   const profile = () => onProfile(p.id);
   if (r.letter === 'connected') {
@@ -580,7 +580,8 @@ function pillsFor(p: DiscoveryPerson, onProfile: (id: string) => void, onLetter:
   return out;
 }
 
-function Pill({ d }: { d: PillDef }) {
+// compact: 인연 홈 2열 카드(12-18 시안 .duo) — 높이 46 · 글자 14 · 간격 4
+export function Pill({ d, compact }: { d: PillDef; compact?: boolean }) {
   const press = usePress(0.97);
   const rose = d.tone === 'rose';
   const blue = d.tone === 'blue';   // '프로필 보기' — 주 버튼 색 채움(12-12)
@@ -589,11 +590,11 @@ function Pill({ d }: { d: PillDef }) {
   const icon = d.icon?.(fg);
   return (
     <Pressable onPress={d.onPress} onPressIn={press.onPressIn} onPressOut={press.onPressOut} accessibilityRole="button" accessibilityLabel={d.a11y} style={{ flex: 1 }}>
-      <Animated.View style={[{ height: 52, borderRadius: 12, paddingHorizontal: 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, overflow: 'hidden', backgroundColor: rose ? palette.red[500] : blue ? colors.btnPrimaryBg : colors.surface }, press.scaleStyle]}>
+      <Animated.View style={[{ height: compact ? 46 : 52, borderRadius: 12, paddingHorizontal: compact ? 4 : 12, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: compact ? 4 : 6, overflow: 'hidden', backgroundColor: rose ? palette.red[500] : blue ? colors.btnPrimaryBg : colors.surface }, press.scaleStyle]}>
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: rose ? palette.red[600] : blue ? colors.btnPrimaryPress : colors.bgSoft, opacity: press.p }]} />
         {!fill && <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: 12, borderWidth: 1, borderColor: colors.lineControl }]} />}
         {!d.right && icon}
-        <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 15, lineHeight: 21, fontWeight: '600', color: fg }}>{d.label}</Text>
+        <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: compact ? 14 : 15, lineHeight: 21, fontWeight: '600', color: fg }}>{d.label}</Text>
         {d.right && icon}
       </Animated.View>
     </Pressable>

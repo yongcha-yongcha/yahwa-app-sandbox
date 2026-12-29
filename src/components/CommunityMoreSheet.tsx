@@ -11,6 +11,7 @@ import { colors, radius } from '../tokens';
 import { BottomSheet, Icon, SheetButtons, SheetDivider, SheetHeader, SheetRow } from '../ui';
 import { previewActions, requireAuth } from '../lib/previewStore';
 import { blockUser, reportContent } from '../lib/api';
+import { REPORT_REASONS, reportDetailRequired } from '../lib/reportReasons';
 import { CIcon } from './community/cIcons';
 
 export type CommunityMoreTarget = {
@@ -23,7 +24,6 @@ export type CommunityMoreTarget = {
 };
 
 type Step = 'menu' | 'report' | 'block' | 'delete';
-const REASONS = ['부적절한 사진', '허위 프로필', '욕설·불쾌한 표현', '광고·사기 의심', '기타'];
 
 export function CommunityMoreSheet({ target, onClose, onBlocked, onEdit, onDelete, authorLabel }: {
   target: CommunityMoreTarget | null;
@@ -51,7 +51,11 @@ export function CommunityMoreSheet({ target, onClose, onBlocked, onEdit, onDelet
     onClose();
     if (!requireAuth('신고는 로그인 후 가능해요')) return;
     try {
-      await reportContent({ targetKind: t!.kind, targetId: t!.id, reason: r, ...(r === '기타' && d ? { detail: d } : null) });
+      // 작성자를 알면 회원 신고로 남기고 글·댓글 id는 context에(0202) — 어드민 회원 신고 패널에서 같이 보이고 경고·정지 대상이 된다
+      const base = t!.authorId
+        ? { targetKind: 'user' as const, targetId: t!.authorId, contextKind: t!.kind, contextId: t!.id }
+        : { targetKind: t!.kind, targetId: t!.id };
+      await reportContent({ ...base, reason: r, ...(d ? { detail: d } : null) });
       previewActions.showToast('신고가 접수되었어요. 24시간 내 검토합니다.', 2200);
     } catch (e: any) {
       previewActions.showToast(e?.message ?? '신고하지 못했어요', 2400);
@@ -114,7 +118,7 @@ export function CommunityMoreSheet({ target, onClose, onBlocked, onEdit, onDelet
           <SheetHeader title="어떤 점이 불편했나요?" desc={`신고한 내용은 ${t.nick} 님에게 알리지 않아요.`} />
           {/* 사유 줄 — 높이 48 · 라디오 20(기본 테두리 1.5 · 고르면 강조 파랑 6) + 12 + 15 500 · 누르는 동안 회색 면(모서리 12) */}
           <View accessibilityRole="radiogroup" style={{ marginHorizontal: -8, marginBottom: 16 }}>
-            {REASONS.map((r) => {
+            {REPORT_REASONS.map((r) => {
               const sel = reason === r;
               return (
                 <Pressable key={r} onPress={() => setReason(r)} accessibilityRole="radio" accessibilityState={{ selected: sel }} style={({ pressed }) => ({ height: 48, paddingHorizontal: 8, borderRadius: radius.field, flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: pressed ? colors.muted : 'transparent' })}>
@@ -124,13 +128,14 @@ export function CommunityMoreSheet({ target, onClose, onBlocked, onEdit, onDelet
               );
             })}
           </View>
-          {reason === '기타' && (
+          {/* 메모는 모든 사유에 — 기타만 필수(1220) */}
+          {!!reason && (
             <TextInput
               value={detail}
               onChangeText={setDetail}
               multiline
               maxLength={500}
-              placeholder="조금 더 알려 주세요 (선택)"
+              placeholder={reportDetailRequired(reason) ? '어떤 점이 불편했는지 적어 주세요 (필수)' : '조금 더 알려 주세요 (선택)'}
               placeholderTextColor={colors.subtle}
               accessibilityLabel="신고 상세 내용"
               cursorColor={colors.focus}
@@ -138,7 +143,7 @@ export function CommunityMoreSheet({ target, onClose, onBlocked, onEdit, onDelet
               style={[{ height: 76, marginBottom: 16, padding: 12, borderRadius: radius.field, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.paper, fontSize: 14, lineHeight: 20, color: colors.text, textAlignVertical: 'top' }, Platform.OS === 'web' ? ({ outlineWidth: 0, outlineStyle: 'none' } as object) : null]}
             />
           )}
-          <SheetButtons cancelLabel="이전" onCancel={() => setStep('menu')} confirmLabel="신고하기" confirmVariant="danger" disabled={!reason} onConfirm={doReport} />
+          <SheetButtons cancelLabel="이전" onCancel={() => setStep('menu')} confirmLabel="신고하기" confirmVariant="danger" disabled={!reason || (reportDetailRequired(reason) && !detail.trim())} onConfirm={doReport} />
         </>
       )}
     </BottomSheet>

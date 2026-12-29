@@ -6,6 +6,8 @@ import {
 } from '../db';
 import type { Scenario } from '../scenario';
 import { STORE, SIGNUP_COUPON_ID } from '../seed/my';
+import { MY_TAGS } from '../seed/hashtags';
+import { fullMeFields } from '../seed/users';
 
 // ── 고치기 쉬운 값 ─────────────────────────────────────────────
 const STORE_LIVE_COST = 100;          // 실시간 인원 보기 비용(리프/포인트)
@@ -284,7 +286,45 @@ const myUsableStoreCoupons = () => table('user_coupons').filter((uc) => {
   return !!c && (!c.valid_until || c.valid_until >= kstToday());
 });
 
+// 프로필 기준(12-18: 사진 2장 · 이야기 3장 · 해시태그 3개) — 기존 회원 막기 · 프로필 수정 부족 표시를 볼 때
+const GP = 'MY · 프로필 기준';
+const setMyTags = (tags: string[]) => {
+  if (table('user_hashtags').some((r) => r.user_id === ME_ID)) updateRows('user_hashtags', (r) => r.user_id === ME_ID, { tags, updated_at: nowIso() });
+  else insertRows('user_hashtags', { user_id: ME_ID, tags, updated_at: nowIso() });
+};
+const profileRuleScenarios: Scenario[] = [
+  {
+    id: 'my-profile-lacking',
+    group: GP,
+    label: '기준 미달 기존 회원으로',
+    hint: '이야기 2장 · 해시태그 1개 — 앱이 ‘프로필 보완’부터 보여 줘요. [프로필 채우기]에서 부족 표시를 볼 수 있어요',
+    run: () => {
+      const u = me();
+      if (!u?.profile_completed) throw new DemoError('먼저 ‘프로필을 다 채운 회원’으로 바꿔 주세요.');
+      const answered = (Array.isArray(u.extra_answers) ? u.extra_answers : []).filter((x: Row) => (x?.a ?? '').trim());
+      updateRows('users', (x) => x.id === ME_ID, { extra_answers: answered.slice(0, 1) });
+      setMyTags(MY_TAGS.slice(0, 1));
+      return '이야기 2장, 해시태그 1개인 기존 회원이 됐어요. 앱이 ‘프로필 보완’ 화면을 보여 줘요.';
+    },
+  },
+  {
+    id: 'my-profile-ok',
+    group: GP,
+    label: '기준 채운 상태로',
+    hint: '이야기 3장 · 해시태그 5개(처음 상태)',
+    run: () => {
+      const u = me();
+      if (!u?.profile_completed) throw new DemoError('먼저 ‘프로필을 다 채운 회원’으로 바꿔 주세요.');
+      updateRows('users', (x) => x.id === ME_ID, { extra_answers: fullMeFields(u.gender === 'F' ? 'F' : 'M').extra_answers });
+      setMyTags(MY_TAGS);
+      return '이야기 3장, 해시태그 5개로 돌려놨어요.';
+    },
+    go: { tab: 'affinity' },
+  },
+];
+
 export const scenarios: Scenario[] = [
+  ...profileRuleScenarios,
   {
     id: 'my-store-coupon',
     group: G,

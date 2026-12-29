@@ -119,7 +119,7 @@ function CommentItem({
       ) : who}
       <View style={{ flex: 1, minWidth: 0 }}>
         <View style={{ height: 20, flexDirection: 'row', alignItems: 'center', paddingRight: 32 }}>
-          <Text onPress={canAsk ? () => onPerson(row) : undefined} numberOfLines={1} style={{ flexShrink: 1, fontSize: 13, lineHeight: 16.9, fontWeight: '600', color: deleted ? colors.mute : colors.text }}>{row.anon_nickname}</Text>
+          <Text onPress={canAsk ? () => onPerson(row) : undefined} numberOfLines={1} style={{ flexShrink: 1, fontSize: 13, lineHeight: 16.9, fontWeight: '350' as any, color: deleted ? colors.mute : colors.text }}>{row.anon_nickname}</Text>
           {!deleted && mine && <Tag label="나" style={{ marginLeft: 6 }} />}
           {!deleted && byAuthor && !mine && <Tag label="작성자" style={{ marginLeft: 6 }} />}
         </View>

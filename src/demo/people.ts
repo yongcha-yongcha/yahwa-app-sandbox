@@ -9,6 +9,7 @@ export type Person = {
   district: string;     // 구·시
   job: string;
   photos: string[];     // 첫 장이 대표 사진
+  spare?: boolean;      // 추가 소개 전용(12-19) — 오늘의 인연 8명에는 넣지 않고 '더 소개받기'로만 나온다
 };
 
 const P = (n: string) => `/demo/people/${n}.jpg`;
@@ -31,7 +32,14 @@ export const PEOPLE: Person[] = [
   { id: 'u-m06', nickname: '제주바람', gender: 'M', birthYear: 1997, region: '서울', district: '서초구', job: '변호사', photos: [1, 2, 3, 4].map((i) => P(`added-a${i}`)) },
   { id: 'u-m07', nickname: '책방지기', gender: 'M', birthYear: 1993, region: '경기', district: '용인시', job: '고등학교 교사', photos: [1, 2, 3, 4].map((i) => P(`added-b${i}`)) },
   { id: 'u-m08', nickname: '오늘의커피', gender: 'M', birthYear: 1998, region: '인천', district: '부평구', job: '바리스타', photos: [1, 2, 3, 4].map((i) => P(`added-c${i}`)) },
+  // 추가 소개 전용(12-19) — 가상 인물이 성별마다 8명뿐이라 '2명 더 소개받기'로 줄 사람이 없었다.
+  // 새 사진 없이 기존 사진을 다시 쓰되, 대표 사진은 다른 장을 앞에 둔다(뒤에 붙여 기존 순서 · 마음함 계획은 그대로)
+  { id: 'u-f09', nickname: '겨울숲', gender: 'F', birthYear: 1997, region: '서울', district: '종로구', job: '큐레이터', photos: [3, 4, 1, 2].map((i) => P(`person-07-${i}`)), spare: true },
+  { id: 'u-f10', nickname: '보리차', gender: 'F', birthYear: 1999, region: '경기', district: '용인시', job: '물리치료사', photos: [3, 4, 1, 2].map((i) => P(`person-08-${i}`)), spare: true },
+  { id: 'u-m09', nickname: '산들바람', gender: 'M', birthYear: 1996, region: '서울', district: '마포구', job: '영상 편집자', photos: [3, 4, 1, 2].map((i) => P(`person-12-${i}`)), spare: true },
+  { id: 'u-m10', nickname: '천천히', gender: 'M', birthYear: 1995, region: '경기', district: '성남시', job: '약사', photos: [3, 4, 1, 2].map((i) => P(`person-13-${i}`)), spare: true },
 ];
+export const SPARE_IDS = new Set(PEOPLE.filter((p) => p.spare).map((p) => p.id));
 
 export const person = (id: string) => PEOPLE.find((p) => p.id === id);
 export const women = PEOPLE.filter((p) => p.gender === 'F');

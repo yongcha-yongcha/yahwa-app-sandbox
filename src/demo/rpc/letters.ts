@@ -332,7 +332,7 @@ const goLast = (): DemoNavTarget => (lastLetterId ? { overlay: 'letterDetail', p
 // 실제 send_letter 규칙으로 '나'에게 새 편지를 보낼 수 있는 여성 — 보관 중인 편지가 아예 없는 사람을 먼저 골라요
 function freeWoman(): string | null {
   const active = table('letters').filter(isActive);
-  const can = women.filter((p) => !!userById(p.id) && !blockedBetween(ME_ID, p.id)
+  const can = women.filter((p) => !p.spare && !!userById(p.id) && !blockedBetween(ME_ID, p.id)
     && !active.some((l) => l.sender_id === p.id && l.receiver_id === ME_ID)
     && !active.some((l) => l.sender_id === ME_ID && l.receiver_id === p.id && !l.declined_at && !l.replied_at));
   const untouched = can.find((p) => !active.some((l) => l.sender_id === p.id || l.receiver_id === p.id));

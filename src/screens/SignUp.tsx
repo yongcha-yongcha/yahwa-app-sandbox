@@ -2,6 +2,7 @@
 // 한 틀(머리 줄 · 진행 막대 · 아래 주 버튼) 안에서 내용만 바뀐다. 문자 인증이 없어 진행 막대는 2칸(약관 50% · 기본 프로필 100%).
 // 저장은 예전 그대로: set_birth_date RPC(age_locked) + users(닉네임 · 성별 · 휴대폰 · 동의 시각 · 마케팅 동의) + 사는 곳.
 // NICE_AUTH(flags)가 켜지면 번호 · 생년월일 · 성별 칸 대신 NICE 휴대폰 본인인증(src/lib/nice.ts) — 저장도 apply_my_identity(0192)로.
+// 본인인증 업체가 장애면(서버가 fallback으로 답함) 그 가입만 직접 입력 칸으로 이어 간다 — 저장도 예전 경로(set_birth_date)로.
 // 실 모드(IS_DEMO=false): supabase RPC 호출 + 로컬 store 미러 / 데모 모드: 로컬 store만 갱신
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Animated, Keyboard, Linking, Platform, ScrollView, Text, View } from 'react-native';
@@ -36,7 +37,7 @@ function manAge(b: Birth): number {
 // NICE 본인인증 중 앱이 딥링크로 홈을 다시 그리면(안드로이드) 가입 화면이 새로 만들어진다 — 고른 것을 잠깐 기억해 둔다
 const NICE_ON = NICE_AUTH && !IS_DEMO;
 type Step = 'consent' | 'verify' | 'identity';   // verify = NICE 본인인증(버튼 하나) — NICE_ON일 때만
-type Draft = { step: Step; adult: boolean; terms: boolean; privacy: boolean; marketing: boolean; nickname: string; region: string };
+type Draft = { step: Step; adult: boolean; terms: boolean; privacy: boolean; marketing: boolean; nickname: string; region: string; manual: boolean };
 let signupDraft: Draft | null = null;
 
 export function SignUp({ onDone }: { onDone: () => void }) {
@@ -57,11 +58,13 @@ export function SignUp({ onDone }: { onDone: () => void }) {
   const identKey = ['my-identity', getCurrentUserId() ?? 'guest'];
   const identQ = useQuery({ queryKey: identKey, queryFn: fetchMyIdentity, enabled: NICE_ON });
   const ident = NICE_ON ? identQ.data ?? null : null;
+  const [manual, setManual] = useState(d0?.manual ?? false);   // 업체 장애로 직접 입력으로 넘어왔는지
+  const byNice = NICE_ON && !(manual && !ident);               // 이 가입을 본인인증 결과로 하는지(아니면 직접 입력)
   const [verifying, setVerifying] = useState(false);
   const [niceMsg, setNiceMsg] = useState('');
   useEffect(() => {
-    if (NICE_ON) signupDraft = { step, adult: agreeAdult, terms: agreeTerms, privacy: agreePrivacy, marketing: agreeMarketing, nickname, region };
-  }, [step, agreeAdult, agreeTerms, agreePrivacy, agreeMarketing, nickname, region]);
+    if (NICE_ON) signupDraft = { step, adult: agreeAdult, terms: agreeTerms, privacy: agreePrivacy, marketing: agreeMarketing, nickname, region, manual };
+  }, [step, agreeAdult, agreeTerms, agreePrivacy, agreeMarketing, nickname, region, manual]);
   async function runNice() {
     if (verifying) return;
     setVerifying(true);
@@ -69,6 +72,7 @@ export function SignUp({ onDone }: { onDone: () => void }) {
     try {
       const r = await verifyWithNice();
       if (r === 'ok') await qc.invalidateQueries({ queryKey: identKey });   // 결과가 오면 아래 효과가 다음 단계로 넘긴다
+      else if (r === 'fallback') setManual(true);                          // 마찬가지로 아래 효과가 직접 입력으로 넘긴다
       else setNiceMsg(NICE_MESSAGES[r]);
     } finally {
       setVerifying(false);
@@ -94,10 +98,10 @@ export function SignUp({ onDone }: { onDone: () => void }) {
     Animated.timing(fade, { toValue: 0, duration: 100, easing: ease.out, useNativeDriver: false }).start(() => setStep(next));
   }
   useLayoutEffect(() => { fade.setValue(1); }, [step, fade]);
-  // 본인인증 단계인데 이미 인증 결과가 있으면(앱이 딥링크로 다시 그려진 경우 등) 바로 다음 단계로
-  useEffect(() => { if (step === 'verify' && ident) go('identity'); }, [step, ident]);  // eslint-disable-line react-hooks/exhaustive-deps
+  // 본인인증 단계인데 이미 인증 결과가 있으면(앱이 딥링크로 다시 그려진 경우 등) 바로 다음 단계로. 업체 장애면 직접 입력으로
+  useEffect(() => { if (step === 'verify' && (ident || manual)) go('identity'); }, [step, ident, manual]);  // eslint-disable-line react-hooks/exhaustive-deps
   // 한 단계 앞 — 본인인증을 마쳤으면 기본 프로필에서 약관으로 바로 돌아간다(인증은 다시 하지 않는다)
-  const prevStep: Step | null = step === 'identity' ? (NICE_ON && !ident ? 'verify' : 'consent') : step === 'verify' ? 'consent' : null;
+  const prevStep: Step | null = step === 'identity' ? (byNice && !ident ? 'verify' : 'consent') : step === 'verify' ? 'consent' : null;
   // 약관 화면의 뒤로 = 가입 그만두기(로그아웃 후 시작 화면으로)
   function back() {
     if (prevStep) { go(prevStep); return; }
@@ -118,7 +122,7 @@ export function SignUp({ onDone }: { onDone: () => void }) {
   const phoneOk = !!phoneFormatted(phone);
   const nickErr = nicknameError(nickname);
   const ageErr = birth ? signupAgeError(birth.y, birth.m, birth.d) : null;
-  const err = NICE_ON ? {
+  const err = byNice ? {
     identity: !ident ? '휴대폰 본인인증을 해 주세요.' : '',
     phone: '', birth: '', gender: '',
     nickname: nickErr ?? '',
@@ -166,7 +170,7 @@ export function SignUp({ onDone }: { onDone: () => void }) {
 
   async function submit() {
     if (busy) return;
-    if (NICE_ON) { await submitVerified(); return; }
+    if (byNice) { await submitVerified(); return; }
     if (firstErr || !birth || !gender) {
       setTried(true);
       if (firstErr) scrollRef.current?.scrollTo({ y: Math.max(0, (fieldY.current[firstErr] ?? 0) - 24), animated: true });
@@ -198,6 +202,7 @@ export function SignUp({ onDone }: { onDone: () => void }) {
       }
       previewActions.completeOnboarding({ year: birth.y, month: birth.m, day: birth.d, gender, nickname: nickname.trim() });
       previewActions.updateMyProfile({ phone: phoneValue, region } as any);
+      signupDraft = null;
       onDone();
     } catch (e: any) {
       setFailMsg(e?.message || '가입하지 못했어요. 잠시 후 다시 시도해 주세요.');
@@ -262,9 +267,11 @@ export function SignUp({ onDone }: { onDone: () => void }) {
             keyboardShouldPersistTaps="handled"
           >
             <Rise index={0} trigger="identity"><T v="stepTitle">당신의 이야기를{'\n'}조금 들려주세요.</T></Rise>
-            <Rise index={1} trigger="identity"><T v="intro" style={{ marginTop: 15 }}>처음엔 간단한 소개면 충분해요.{'\n'}사진과 자세한 이야기는 다음에 더해요.</T></Rise>
+            <Rise index={1} trigger="identity"><T v="intro" accessibilityLiveRegion={manual ? 'polite' : undefined} style={{ marginTop: 15 }}>{NICE_ON && !byNice
+              ? '지금은 본인인증이 잠시 안 돼서 직접 입력으로 이어 갈게요.\n아래만 채우면 바로 가입할 수 있어요.'
+              : '처음엔 간단한 소개면 충분해요.\n사진과 자세한 이야기는 다음에 더해요.'}</T></Rise>
 
-            {NICE_ON && (
+            {byNice && (
               <Rise index={2} trigger="identity" style={{ marginTop: 30 }}>
                 <View onLayout={at('identity')}>
                   {ident ? (
@@ -293,7 +300,7 @@ export function SignUp({ onDone }: { onDone: () => void }) {
             )}
 
             {/* 휴대폰 번호 — 문자 인증 없이 직접 입력(지인 차단 기준값) */}
-            {!NICE_ON && <Rise index={2} trigger="identity" style={{ marginTop: 30 }}>
+            {!byNice && <Rise index={2} trigger="identity" style={{ marginTop: 30 }}>
               <View onLayout={at('phone')}>
                 <TextField
                   label="휴대폰 번호"
@@ -323,7 +330,7 @@ export function SignUp({ onDone }: { onDone: () => void }) {
               </View>
             </Rise>
 
-            {!NICE_ON && <Rise index={4} trigger="identity" style={{ marginTop: 22 }}>
+            {!byNice && <Rise index={4} trigger="identity" style={{ marginTop: 22 }}>
               <View onLayout={at('birth')}>
                 <SelectField
                   label="생년월일"
@@ -343,7 +350,7 @@ export function SignUp({ onDone }: { onDone: () => void }) {
               </View>
             </Rise>}
 
-            {!NICE_ON && <Rise index={5} trigger="identity">
+            {!byNice && <Rise index={5} trigger="identity">
               <View onLayout={at('gender')}>
                 <FieldLabel>성별</FieldLabel>
                 <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', gap: 8 }}>
@@ -373,7 +380,7 @@ export function SignUp({ onDone }: { onDone: () => void }) {
 
       <DockArea>
         {consent
-          ? <Button label="동의하고 계속하기" size="dock" disabled={!requiredAgreed} onPress={() => go(NICE_ON && !ident ? 'verify' : 'identity')} />
+          ? <Button label="동의하고 계속하기" size="dock" disabled={!requiredAgreed} onPress={() => go(byNice && !ident ? 'verify' : 'identity')} />
           : verify
             ? <Button label="휴대폰으로 본인인증하기" size="dock" loading={verifying} onPress={runNice} />
             : <Button label="첫 소개 완성하기" size="dock" loading={busy} onPress={submit} />}

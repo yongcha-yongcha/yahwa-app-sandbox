@@ -43,13 +43,20 @@ const WEIGHTS: [number, string][] = [
 // 전체 굵기 한 단계 올림(12-11 파트너 피드백 "비어 보인다") — 화면이 적은 굵기(시안 값)보다 100 굵게 그린다: 400→500 · 500→600 · 600→700 · 700→800.
 // 앱은 800보다 굵은 글꼴 파일이 없어 650 · 700 · 800이 모두 가장 굵은 글꼴(W890)로 나온다. 웹은 가변 폰트라 900까지 올라간다.
 const BOLDER = 100;
-const STEPS = [300, 400, 450, 500, 550, 600, 650, 700, 750, 800];
+const STEPS = [300, 350, 400, 450, 500, 550, 600, 650, 700, 750, 800];
 
-function familyFor(weight: unknown): string {
+function pick(weight: unknown): [number, string] {
   const n = (weight === 'bold' ? 700 : weight == null || weight === 'normal' ? 400 : parseInt(String(weight), 10) || 400) + BOLDER;
   let best = WEIGHTS[1];
   for (const w of WEIGHTS) if (Math.abs(w[0] - n) <= Math.abs(best[0] - n)) best = w;
-  return best[1];
+  return best;
+}
+function familyFor(weight: unknown): string {
+  return pick(weight)[1];
+}
+// 시연판 웹(12-19) — 휴대폰 앱이 실제로 쓰는 글꼴 굵기(W590 · W790 · W890 …)를 그대로 그린다(가장 굵은 건 890)
+function appWeight(weight: unknown): number {
+  return parseInt(pick(weight)[1].slice('Pretendard-W'.length), 10);
 }
 
 // 부모 Text의 글꼴 — 글 안에 끼운 Text가 굵기를 따로 안 주면 이걸 물려받는다
@@ -135,6 +142,8 @@ function installWeb() {
   const style = document.createElement('style');
   // @font-face는 public/index.html(#yahwa-fonts)에 있다 — 자주 쓰는 글자(core)와 나머지(rest)로 나눈 파일(11-22, 2MB → 보통 500KB)
   style.textContent = `
+    /* 시연판(12-19): 맥이 글자 획을 두껍게 칠하는 것(글꼴 다듬기)을 끈다 — 휴대폰과 같은 조건에서 앱 굵기 그대로 보이게 */
+    html, body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
     /* 글꼴을 직접 지정한 글자(명조 제목 등 — 인라인 font-family 또는 RN-web의 r-fontFamily- 클래스)는 덮어쓰지 않는다(입력칸도 — 명조 편지지) */
     html, body, body *:not([style*="font-family"]):not([class*="r-fontFamily-"]), input:not([class*="r-fontFamily-"]), textarea:not([class*="r-fontFamily-"]), select, button {
       font-family: YahwaPretendard, Pretendard, "Noto Sans KR", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
@@ -142,14 +151,14 @@ function installWeb() {
     /* 명조 글 안에 끼운 글자는 명조를 물려받는다 */
     body [style*="${SERIF}"] *:not([style*="font-family"]) { font-family: inherit !important; }
     /* 전체 굵기 한 단계 올림 — 굵기는 대부분 인라인 스타일로 들어온다(StyleSheet.create를 안 거친 스타일). 굵기를 안 적은 글자(기본 400)는 바깥 Text에만 건다(안쪽 Text는 물려받는다) */
-    [class*="css-text-"]:not([style*="font-weight"]):not([class*="r-fontWeight-"]), input:not([style*="font-weight"]):not([class*="r-fontWeight-"]), textarea:not([style*="font-weight"]):not([class*="r-fontWeight-"]) { font-weight: ${400 + BOLDER}; }
-    [style*="font-weight: normal"] { font-weight: ${400 + BOLDER} !important; }
-    [style*="font-weight: bold"] { font-weight: ${700 + BOLDER} !important; }
-    ${STEPS.map((w) => `[style*="font-weight: ${w}"] { font-weight: ${w + BOLDER} !important; }`).join('\n    ')}
+    [class*="css-text-"]:not([style*="font-weight"]):not([class*="r-fontWeight-"]), input:not([style*="font-weight"]):not([class*="r-fontWeight-"]), textarea:not([style*="font-weight"]):not([class*="r-fontWeight-"]) { font-weight: ${appWeight(400)}; }
+    [style*="font-weight: normal"] { font-weight: ${appWeight(400)} !important; }
+    [style*="font-weight: bold"] { font-weight: ${appWeight(700)} !important; }
+    ${STEPS.map((w) => `[style*="font-weight: ${w}"] { font-weight: ${appWeight(w)} !important; }`).join('\n    ')}
   `;
   document.head.appendChild(style);
   // StyleSheet.create로 만든 굵기는 클래스(.r-fontWeight-…) 규칙으로 들어온다 — 이미 있는 규칙과 나중에 생기는 규칙의 값을 올린다
-  const bump = (css: string) => css.replace(/^(\.r-fontWeight-[^{]*\{\s*font-weight:\s*)(\d+|bold|normal)/, (_, head, w) => head + ((w === 'bold' ? 700 : w === 'normal' ? 400 : parseInt(w, 10)) + BOLDER));
+  const bump = (css: string) => css.replace(/^(\.r-fontWeight-[^{]*\{\s*font-weight:\s*)(\d+|bold|normal)/, (_, head, w) => head + appWeight(w));
   const insert = CSSStyleSheet.prototype.insertRule;
   CSSStyleSheet.prototype.insertRule = function (rule: string, index?: number) { return insert.call(this, bump(rule), index); };
   for (const sheet of Array.from(document.styleSheets)) {

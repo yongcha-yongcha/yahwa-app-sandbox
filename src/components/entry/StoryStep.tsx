@@ -1,7 +1,7 @@
 // 소개 3/4 — 자기소개(spec-shell §4.10 · §3-11). 프로필 수정의 '나의 이야기 고치기'도 같은 부품.
 // 목록(이야기마다 회색 카드) ↔ 쓰기(회색 칸 · 얇은 막대 · 글자 수 거점) + 질문 카드 시트 — 시안 story-cards N1 · W1 · E1(11-21).
 // 데이터(§7-11): 기본 소개 = "이런 사람에게 마음이 가요"(intro_want, 필수) + 고른 질문 1~5개(extra_answers), 각 20~300자.
-// 통과: 기본 소개 + 고른 질문 1개 = 2장 이상(운영 요청 11-30 — 첫 등록 · 수정 같은 기준).
+// 통과: 기본 소개 + 고른 질문 2개 = 3장 이상(12-18 확정, 이전 11-30은 2장 — 첫 등록 · 수정 같은 기준).
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -19,8 +19,8 @@ export const MAX_PICKS = 5;
 const END = 200;
 const MARKS = [20, 80, 150, 200];
 const REACHED: Record<number, string> = { 20: '이제 담을 수 있어요', 80: '권장 길이를 채웠어요', 150: '대화가 더 잘 이어질 거예요', 200: '가득 채웠어요' };
-export const MIN_STORIES = 2;
-const COUNT = ['기본 소개부터 천천히 적어 봐요', '한 장만 더 담으면 돼요', '두 장을 다 담았어요'];
+export const MIN_STORIES = 3;
+const COUNT = ['기본 소개부터 천천히 적어 봐요', '두 장만 더 담으면 돼요', '한 장만 더 담으면 돼요', '세 장을 다 담았어요'];
 const CARD_BG = [palette.sky[50], palette.rose[50], palette.gold[50]];
 
 export type Extra = { q: string; a: string };
@@ -77,8 +77,8 @@ function Entry({ label, q, a, fresh, onPress, onRemove }: { label: string; q: st
   );
 }
 
-// 빈 자리(회색 카드 64) — 채울 차례면 파란 ＋ 글자, 잠겼으면 회색 글자(누르면 이유를 알림으로)
-function Blank({ label, lockWhy, onPress }: { label: string; lockWhy?: string; onPress: () => void }) {
+// 빈 자리(회색 카드 64) — 채울 차례면 파란 ＋ 글자, 잠겼으면 회색 글자(누르면 이유를 알림으로). 프로필 수정의 모자란 이야기 자리도 같은 부품
+export function Blank({ label, lockWhy, onPress }: { label: string; lockWhy?: string; onPress: () => void }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => ({ height: 64, paddingHorizontal: 20, borderRadius: 16, backgroundColor: pressed && !lockWhy ? colors.muted : colors.bgSoft, flexDirection: 'row', alignItems: 'center', gap: 6 })}>
       {!lockWhy && <Icon name="plus" size={18} color={colors.focus} />}
@@ -253,7 +253,7 @@ export function StoryStep({ ideal, extras, onChange, onNext, backRef, edit }: {
     if (after > before) setFresh(editing);
     toMain();
     haptic('success');
-    say(after >= MIN_STORIES && before < MIN_STORIES ? '두 장을 다 담았어요' : `이야기 한 장을 담았어요 · ${Math.min(after, MIN_STORIES)} / ${MIN_STORIES}`);
+    say(after >= MIN_STORIES && before < MIN_STORIES ? '세 장을 다 담았어요' : `이야기 한 장을 담았어요 · ${Math.min(after, MIN_STORIES)} / ${MIN_STORIES}`);
   }
 
   const writing = view === 'write';
@@ -275,10 +275,10 @@ export function StoryStep({ ideal, extras, onChange, onNext, backRef, edit }: {
                 <Entry label="기본 소개 · 필수" q={BASIC_STORY.q} a={ideal} fresh={fresh === -1} onPress={() => openWrite(-1)} />
                 {[0, 1].map((k) => {
                   const x = extras[k];
-                  const label = `이야기 ${k + 1}`;
-                  if (x) return <Entry key={k} label={`${label} · ${topicOf(x.q)}`} q={x.q} a={x.a} fresh={fresh === k} onPress={() => openWrite(k)} onRemove={() => setRemoving(k)} />;
+                  const label = `이야기 ${k + 1} · 필수`;   // 기본 소개 + 이야기 2장이 모두 필수(12-18) — 빈 자리에도 '필수'
+                  if (x) return <Entry key={k} label={`이야기 ${k + 1} · ${topicOf(x.q)}`} q={x.q} a={x.a} fresh={fresh === k} onPress={() => openWrite(k)} onRemove={() => setRemoving(k)} />;
                   if (!basicOk) return <Blank key={k} label={label} lockWhy="기본 소개를 먼저 써 주세요" onPress={() => say('기본 소개를 먼저 써 주세요')} />;
-                  if (extras.length === k) return <Blank key={k} label={k >= MIN_STORIES - 1 ? `${label} · 선택` : label} onPress={() => openSheet()} />;
+                  if (extras.length === k) return <Blank key={k} label={label} onPress={() => openSheet()} />;
                   return <Blank key={k} label={label} lockWhy="앞 이야기를 먼저 담아 주세요" onPress={() => say('앞 이야기를 먼저 담아 주세요')} />;
                 })}
                 {extras.slice(2).map((x, i) => (

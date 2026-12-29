@@ -88,6 +88,14 @@ export async function fetchStores() {
 }
 
 // 잠금 해제 — 가격은 서버에서 결정. 클라이언트는 target만 넘긴다.
+// 인연 홈 피드에서 연 프로필(0204) — 이미 관련 있는 사람(오늘의 인연 · 호감 · 편지 …)이거나 전에 연 사람이면 무료.
+// 아니면 pay 없이는 needs_payment만 돌려주고, pay면 리프를 쓰고 연다(열면 7일 동안 무료 — 0206).
+export async function unlockFeedProfile(profileId: string, pay: boolean): Promise<{ needs_payment: boolean; charged: number; cost: number }> {
+  const { data, error } = await supabase.rpc('unlock_feed_profile' as never, { p_profile_id: profileId, p_pay: pay } as never);
+  if (error) throw error;
+  return data as any;
+}
+
 export async function unlockProfile(targetId: string) {
   const { data, error } = await supabase.rpc('unlock_profile', { target_profile_id: targetId });
   if (error) throw error;
@@ -317,6 +325,9 @@ export async function reportContent(params: {
   targetId: string;
   reason: string;
   detail?: string;
+  // 어디서 신고했는지 — 채팅방 · 메시지 · 글 · 댓글 id(0202)
+  contextKind?: 'room' | 'message' | 'post' | 'comment';
+  contextId?: string;
 }) {
   const user = await getSessionUser();
   if (!user) throw new Error('로그인이 필요해요');
@@ -326,6 +337,7 @@ export async function reportContent(params: {
     target_id: params.targetId,
     reason: params.reason,
     detail: params.detail ?? null,
+    ...(params.contextKind && params.contextId ? { context_kind: params.contextKind, context_id: params.contextId } : null),
   });
   if (error) throw error;
 }
@@ -1209,16 +1221,28 @@ export type AdminUserRow = {
 };
 // 어드민 사용자 목록 — phone은 컬럼 권한이 막혀 있어 RPC로만 조회 가능(0086)
 // 고객 전부(0189) — 서버는 한 번에 최대 1,000행(PostgREST max_rows)이라 1,000명씩 나눠 받아 잇는다
-export async function adminListUsers(): Promise<AdminUserRow[]> {
+// 지역(시/도) · 성별 필터(0203) — 서버가 거른다. 'none' = 미입력. 빈 배열이면 필터 없음
+export type AdminUserFilter = { sidos?: string[]; genders?: string[] };
+export async function adminListUsers(f: AdminUserFilter = {}): Promise<AdminUserRow[]> {
   const PAGE = 1000;
   const all: AdminUserRow[] = [];
+  const args = {
+    ...(f.sidos?.length ? { p_sidos: f.sidos } : null),
+    ...(f.genders?.length ? { p_genders: f.genders } : null),
+  };
   for (let from = 0; ; from += PAGE) {
-    const { data, error } = await supabase.rpc('admin_list_users' as never).range(from, from + PAGE - 1);
+    const { data, error } = await supabase.rpc('admin_list_users' as never, args as never).range(from, from + PAGE - 1);
     if (error) throw error;
     const rows = (data ?? []) as unknown as AdminUserRow[];
     all.push(...rows);
     if (rows.length < PAGE) return all;
   }
+}
+// 지역 필터 선택지 — DB에 실제로 저장된 시/도와 인원(0203). 'none' = 미입력
+export async function adminUserRegionOptions(): Promise<{ sido: string; n: number }[]> {
+  const { data, error } = await supabase.rpc('admin_user_region_options' as never);
+  if (error) throw error;
+  return (data ?? []) as unknown as { sido: string; n: number }[];
 }
 // 어드민 계정 삭제 — service_role이 필요해 Edge Function 경유(스토리지·카카오 연결까지 정리)
 export async function adminDeleteUser(userId: string): Promise<void> {
@@ -1938,6 +1962,16 @@ export async function adminListPhotoFlags(): Promise<AdminPhotoFlag[]> {
   const { data, error } = await supabase.rpc('admin_list_photo_flags' as never);
   if (error) throw error;
   return (data ?? []) as unknown as AdminPhotoFlag[];
+}
+// 신고 처리 기록(0202) — 조치 · 처리자(서버가 auth.uid()) · 처리 시각. userId면 그 회원의 미처리 회원·프로필 신고 전부, ids면 그 신고들만.
+// 'warned'면 서버가 회원에게 경고 알림도 보낸다.
+export type ReportResolution = 'suspended' | 'photo_request' | 'warned' | 'dismissed' | 'handled';
+export async function adminResolveReports(args: { action: ReportResolution; userId?: string; ids?: string[]; message?: string }): Promise<number> {
+  const { data, error } = await supabase.rpc('admin_resolve_reports' as never, {
+    p_action: args.action, p_user: args.userId ?? null, p_ids: args.ids ?? null, p_message: args.message ?? null,
+  } as never);
+  if (error) throw error;
+  return (data as unknown as number) ?? 0;
 }
 export async function adminSetAffinitySuspension(args: { userId: string; suspend: boolean; reason?: string; message?: string }): Promise<void> {
   const { error } = await supabase.rpc('admin_set_affinity_suspension' as never, {

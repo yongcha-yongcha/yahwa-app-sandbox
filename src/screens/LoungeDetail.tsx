@@ -286,7 +286,7 @@ export function LoungeDetail({ postId, onBack, onOpenExchanges }: { postId?: str
           {canAskAuthor ? <Pressable onPress={askAuthor} accessibilityRole="button" accessibilityLabel={`${post.nick} 프로필 교환`} hitSlop={4}>{authorFace}</Pressable> : authorFace}
           <View style={{ flex: 1, minWidth: 0, marginLeft: 10, marginRight: 4 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <Text onPress={canAskAuthor ? askAuthor : undefined} numberOfLines={1} style={{ flexShrink: 1, fontSize: 14, lineHeight: 18.2, fontWeight: '600', color: colors.text }}>{post.nick}</Text>
+              <Text onPress={canAskAuthor ? askAuthor : undefined} numberOfLines={1} style={{ flexShrink: 1, fontSize: 14, lineHeight: 18.2, fontWeight: '350' as any, color: colors.text }}>{post.nick}</Text>
               {isMine && <Tag label="나" style={{ marginLeft: 6 }} />}
             </View>
             <Text style={{ marginTop: 6, fontSize: 12, lineHeight: 12, color: colors.mute }}>{post.createdAt ? siteAgo(post.createdAt, now) : post.time}</Text>

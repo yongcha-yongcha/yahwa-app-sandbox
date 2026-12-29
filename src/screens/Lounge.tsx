@@ -354,7 +354,7 @@ export const LoungeCard = React.memo(function LoungeCard({ p, first, now, mine, 
         <CommunityAvatar gender={p.author_gender} size={32} seed={p.id + (p.authorId ?? '')} />
         <View style={{ flex: 1, minWidth: 0, marginLeft: 10, marginRight: 4 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 14, lineHeight: 18.2, fontWeight: '600', color: colors.text }}>{p.nick}</Text>
+            <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 14, lineHeight: 18.2, fontWeight: '350' as any, color: colors.text }}>{p.nick}</Text>
             {mine && <Tag label="나" style={{ marginLeft: 6 }} />}
           </View>
           <Text style={{ marginTop: 2, fontSize: 12, lineHeight: 15.6, color: colors.mute }}>{p.createdAt ? siteAgo(p.createdAt, now) : p.time}</Text>
