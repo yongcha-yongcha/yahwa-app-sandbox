@@ -9,11 +9,11 @@ export type AppNavTarget =
   // feed: 인연 홈 피드에서 연 프로필 — 아직 관련 없는 사람이면 리프로 연다(12-28 결정)
   | { kind: 'friend'; userId: string; free?: boolean; feed?: boolean }
   | { kind: 'matchPrefs' }
-  | { kind: 'letters' }   // 편지함 탭으로
+  | { kind: 'letters' }   // 마음함의 '편지' 탭으로
   // 받은 편지 도착 팝업 — 알림을 눌렀을 때(안 읽었으면 팝업, 아니면 그 편지·편지함). 예전 '메시지' 알림은 보낸 사람으로 찾는다
   | { kind: 'letterPopup'; letterId?: string; fromUserId?: string }
   // 하단 탭 전환 — 오늘의 인연을 다 본 뒤 '커뮤니티 둘러보기'(1015). 탭 이름은 리뉴얼 1120 하단 메뉴 그대로
-  | { kind: 'tab'; tab: 'affinity' | 'heart' | 'letters' | 'lounge' | 'me' }
+  | { kind: 'tab'; tab: 'affinity' | 'heart' | 'lounge' | 'me' }
   // 플레이스(지도 + 매장) — 하단 메뉴에서 빠져 MY 아래 겹쳐 여는 화면이 됐다
   | { kind: 'place' }
   // 프로필 수정 — 마음함 빈 화면 '내 소개 다듬기'

@@ -1,6 +1,6 @@
 // 야화 — 커뮤니티 '익명 이야기' 목록(리뉴얼 1120, 시안 community · spec-rest §3.1 · §9.1)
-// 머리(스크롤과 함께 올라감): 명조 제목 "익명 이야기" + 부제 · 오른쪽 [책(이용수칙) · 종(새로운 소식)]
-// 탭 줄 전체 · 공감순 · 내 글 — 스크롤해서 y=80에 닿으면 멈추고, 그 위 52에 작은 머리(명조 20 + 책 · 종)가 160ms로 나타난다.
+// 머리(스크롤과 함께 올라감): 명조 제목 "이야기" · 오른쪽 [내 글 · 책(이용수칙) · 종(새로운 소식)]
+// 탭 줄 전체 · 공감순 — 스크롤해서 y=80에 닿으면 멈추고, 그 위 52에 작은 머리(명조 20 + 책 · 종)가 160ms로 나타난다.
 // 글 카드(상자 없음, 글 사이 1px 선): 얼굴 32 + 닉네임/날짜 + ⋯ → 본문 15/25.5 → 사진(첫 장 + "1/n") · 음성 → 하트 · 말풍선.
 // 처음 10개 + "더보기"(10개씩) · 끝 문구. 오른쪽 아래 떠 있는 알약 "＋ 글쓰기". 누구나(비회원 포함) 읽을 수 있다 — 잠금 없음(대표 결정).
 import { useQuery } from '@tanstack/react-query';
@@ -38,12 +38,11 @@ import { useWeeklyTopic } from '../lib/weeklyTopic';
 import { TopicPosts } from './TopicPosts';
 import { useQueryClient } from '@tanstack/react-query';
 
-// 탭: 전체(최신순) · 공감순(서버 선정 인기글 0100) · 내 글(내가 쓴 글)
+// 탭: 전체(최신순) · 공감순(서버 선정 인기글 0100). 내 글(내가 쓴 글)은 머리 오른쪽 버튼으로 켜고 끈다(12-30)
 type LoungeFilter = 'all' | 'popular' | 'mine';
-const FILTERS: { k: LoungeFilter; l: string }[] = [
+const FILTERS: { k: Exclude<LoungeFilter, 'mine'>; l: string }[] = [
   { k: 'all', l: '전체' },
   { k: 'popular', l: '공감순' },
-  { k: 'mine', l: '내 글' },
 ];
 // 게시글에서 돌아올 때 열어 둘 탭(내 글 삭제 → 내 글) — 커뮤니티 화면이 다시 마운트될 때 한 번만 읽는다
 // 커뮤니티 화면이 숨겨진 채 살아 있으면(KeepAlive) 바로 그 탭으로 바꾼다
@@ -90,6 +89,11 @@ export function Lounge({
   const qc = useQueryClient();
   const [pulling, setPulling] = useState(false);
   const [filter, setFilter] = useState<LoungeFilter>(consumeReturnTab);
+  // 내 글을 보는 동안에도 켜져 있던 탭을 그대로 둔다 — 내 글을 끄면 그 탭으로 돌아간다
+  const lastTab = useRef<Exclude<LoungeFilter, 'mine'>>('all');
+  if (filter !== 'mine') lastTab.current = filter;
+  const tab = lastTab.current;
+  const mineOn = filter === 'mine';
   useEffect(() => { applyReturnTab = setFilter; return () => { applyReturnTab = null; }; }, []);
   // 화면이 가려지면(다른 탭·글 열기) 떠 있던 창을 닫는다 — 예전엔 화면이 없어지며 같이 닫혔다.
   // 단, '이 주제로 쓴 글'에서 글을 열었으면 그 목록은 닫지 않고 잠깐 가렸다가 글에서 돌아오면 다시 보인다
@@ -177,6 +181,18 @@ export function Lounge({
   const pick = (k: LoungeFilter) => { if (k !== 'mine' || requireAuth('내 글은 로그인 후 볼 수 있어요')) setFilter(k); };
   const tools = (
     <View style={{ flexDirection: 'row', gap: 4 }}>
+      {/* 내 글 — 높이 32 알약. 켜지면 진하게 + ×, 다시 누르면 원래 탭 */}
+      <Pressable
+        onPress={() => pick(mineOn ? tab : 'mine')}
+        hitSlop={{ top: 6, bottom: 6 }}
+        accessibilityRole="button"
+        accessibilityState={{ selected: mineOn }}
+        accessibilityLabel={mineOn ? '내 글 그만 보기' : '내 글 보기'}
+        style={{ alignSelf: 'center', height: 32, paddingHorizontal: 12, borderRadius: 16, flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: mineOn ? colors.text : colors.bgSoft }}
+      >
+        <Text style={{ fontSize: 13, lineHeight: 18, fontWeight: '600', color: mineOn ? colors.inverse : colors.text }}>내 글</Text>
+        {mineOn && <Text style={{ fontSize: 13, lineHeight: 18, fontWeight: '600', color: colors.inverse }}>×</Text>}
+      </Pressable>
       <Pressable onPress={() => setGuideOpen(true)} accessibilityRole="button" accessibilityLabel="이용수칙" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
         <CIcon name="book" />
       </Pressable>
@@ -192,7 +208,7 @@ export function Lounge({
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <View style={{ flex: 1, marginTop: TOP, overflow: 'hidden' }}>
         {/* 탭 화면 좌우로 넘기기(공용 SwipeTabs, 1020 대표 지시) */}
-        <SwipeTabs index={FILTERS.findIndex((f) => f.k === filter)} count={FILTERS.length} onIndexChange={(i) => pick(FILTERS[i].k)} style={{ flex: 1 }}>
+        <SwipeTabs index={FILTERS.findIndex((f) => f.k === tab)} count={FILTERS.length} onIndexChange={(i) => pick(FILTERS[i].k)} style={{ flex: 1 }}>
           <Animated.FlatList
             data={postsQ.isLoading ? [] : list}
             keyExtractor={(p) => p.id}
@@ -254,11 +270,11 @@ export function Lounge({
         <View style={{ position: 'absolute', left: 0, right: 0, top: 0, backgroundColor: colors.bg }}>
           <View style={{ height: HEAD_H, paddingHorizontal: layout.gutter, flexDirection: 'row', justifyContent: 'space-between' }}>
             <View style={{ paddingTop: 2 }}>
-              <Text accessibilityRole="header" style={typo.tabTitle}>익명 이야기</Text>
+              <Text accessibilityRole="header" style={typo.tabTitle}>이야기</Text>
             </View>
             {tools}
           </View>
-          <TopTabs line height={TABS_H} items={FILTERS.map((f) => ({ key: f.k, label: f.l }))} value={filter} onChange={pick} />
+          <TopTabs line fill height={TABS_H} items={FILTERS.map((f) => ({ key: f.k, label: f.l }))} value={tab} onChange={pick} />
         </View>
       </View>
 

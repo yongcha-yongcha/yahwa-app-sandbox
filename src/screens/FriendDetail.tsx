@@ -28,7 +28,7 @@ import { markViewed } from '../lib/viewed';
 import { sideOfChip, useBalanceChips, useMyBalance } from '../lib/balance';
 import { batchKey } from '../lib/deck';
 import { useScreenActive } from '../components/KeepAlive';
-import { BackButton, BreathingDots, Button, ConfirmSheet, LeafIcon, NATIVE, T, Tooltip, TopBar, reduceMotion, useGnbBottom, useTabBarClearance } from '../ui';
+import { BackButton, BreathingDots, Button, ConfirmSheet, GNB_TABS, LeafIcon, NATIVE, T, Tooltip, TopBar, reduceMotion, useGnbBottom, useTabBarClearance } from '../ui';
 
 export function FriendDetail({
   userId,
@@ -332,7 +332,7 @@ export function FriendDetail({
   const showActions = !isMe;
   const meta = [p.age != null ? `${p.age}세` : null, regionText(p.region)].filter(Boolean).join(' · ');
   // 하단 메뉴 마음함 칸(둘째)의 가운데 x — 메뉴는 좌우 20, 안쪽 4
-  const heartTabX = 24 + ((winW - 48) / 5) * 1.5;
+  const heartTabX = 24 + ((winW - 48) / GNB_TABS.length) * 1.5;
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>

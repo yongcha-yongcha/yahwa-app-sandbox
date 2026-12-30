@@ -735,7 +735,7 @@ export const scenarios: Scenario[] = [
       const from = list.find((u) => !lastAt((i) => i.sender_id === u.id && i.receiver_id === ME_ID))
         ?? [...list].sort((a, b) => lastAt((i) => i.sender_id === a.id && i.receiver_id === ME_ID).localeCompare(lastAt((i) => i.sender_id === b.id && i.receiver_id === ME_ID)))[0];
       receiveHeart(from);
-      return `${from.nickname} 님이 마음을 보냈어요. 마음함 '받은 마음'에서 볼 수 있어요.`;
+      return `${from.nickname} 님이 마음을 보냈어요. 마음함 '받은 호감'에서 볼 수 있어요.`;
     },
     go: { tab: 'heart' },
   },
@@ -755,7 +755,7 @@ export const scenarios: Scenario[] = [
       }
       receiveHeart(who);
       lastMutualId = who.id;
-      return `${who.nickname} 님과 서로 마음이 됐어요. 마음함 '서로 마음'에도 보여요.`;
+      return `${who.nickname} 님과 서로 마음이 됐어요. 마음함 카드에 '서로 호감'이 붙어요.`;
     },
     // 실행한 뒤에 정해지는 사람으로 이동해요
     get go() { return lastMutualId ? { overlay: 'friendDetail', params: { friendUserId: lastMutualId } } : { tab: 'heart' as const }; },

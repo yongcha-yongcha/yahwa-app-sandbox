@@ -202,7 +202,7 @@ export function LoungeDetail({ postId, onBack, onOpenExchanges }: { postId?: str
     try {
       await deleteMut.mutateAsync(post.id);
       previewActions.showToast('글을 삭제했어요.');
-      setLoungeReturnTab('mine');  // 시안: 삭제하면 커뮤니티 '내 글'로
+      setLoungeReturnTab('mine');  // 시안: 삭제하면 이야기 '내 글'로
       onBack?.();
     } catch (e: any) {
       previewActions.showToast(e?.message ?? '삭제하지 못했어요', 2200);

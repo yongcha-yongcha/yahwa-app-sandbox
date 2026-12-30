@@ -1,67 +1,24 @@
 // 인연 홈 세로 피드 — 오늘의 인연 아래 섹션들(12-18 시안 home-feed-1218 · 확정 12-19)
-// 나를 본 사람 → 이번 주 주목받은 인연 → 오늘의 한 문장 → 오늘 접속한 인연 → 취향별 추천 → 새로 가입한 인연 → 지금 인기 있는 글 → 내가 본 인연 다시 보기
+// 오늘 접속한 인연 → 취향별 추천 → 새로 가입한 인연 → 이번 주 주목받은 인연 → 지금 인기 있는 글(12-30 순서). 나를 본 사람 · 내가 본 사람은 마음함(HistoryRow)으로 옮겼다
 import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { colors } from '../../../tokens';
 import { Icon, usePress } from '../../../ui';
-import { Icons } from '../../../icons';
-import { AIcons, RIcons } from '../icons';
+import { AIcons } from '../icons';
 import { CIcon } from '../../community/cIcons';
 import { regionText } from '../../FullProfile';
 import { thumbUrl } from '../../../lib/img';
 import { appNav } from '../../../lib/appNav';
 import { openFeedProfile } from '../../../lib/feedProfile';
 import { requireAuth } from '../../../lib/previewStore';
-import { agoText, joinedText, type HomeFeed, type OnlinePerson, type RankTab, type TasteRow } from '../../../lib/homeFeed';
-import { Bar, CommonBadge, CORAL, Empty, LockedPhoto, N, S, Section, SectionHead, Sub, TAB_OFF, TextLink, personLine, MUTE } from './parts';
+import { joinedText, type HomeFeed, type OnlinePerson, type RankTab, type TasteRow } from '../../../lib/homeFeed';
+import { Bar, CommonBadge, Empty, LockedPhoto, N, S, Section, SectionHead, Sub, TAB_OFF, TextLink, personLine, MUTE } from './parts';
 
 const img = (src: string | null, w: number) => (src ? { uri: thumbUrl(src, w) ?? src } : null);
 const openProfile = (id: string) => { if (requireAuth('프로필은 로그인 후 볼 수 있어요')) void openFeedProfile(id); };
 const DEEP = (a: number) => `rgba(26,33,38,${a})`;
-
-// ── 나를 본 사람 ──────────────────────────────────────────────
-export function VisitorsSection({ feed, onOpenStory, onOpenLocked, onOpenAll }: { feed: HomeFeed; onOpenStory: (userId: string) => void; onOpenLocked: (userId: string) => void; onOpenAll: () => void }) {
-  const list = feed.visitors.slice(0, 5);
-  const fresh = feed.visitors.filter((v) => v.fresh).length;
-  return (
-    <Section>
-      <SectionHead title="나를 본 사람" right={list.length ? '전체 보기' : undefined} onRight={onOpenAll} />
-      {list.length ? (
-        <>
-          <Sub>최근 24시간{fresh ? ' · 새로 본 사람 ' : ''}{fresh ? <Text style={{ color: CORAL, fontWeight: '600' }}>{fresh}명</Text> : null}</Sub>
-          <View style={{ marginTop: 14, flexDirection: 'row', justifyContent: list.length < 5 ? 'flex-start' : 'space-between', gap: list.length < 5 ? 12 : 0 }}>
-            {list.map((v) => (
-              <Pressable key={v.user_id} onPress={() => (v.locked ? onOpenLocked(v.user_id) : onOpenStory(v.user_id))} accessibilityRole="button" accessibilityLabel={v.locked ? `가려진 프로필, ${agoText(v.viewed_at)} 다녀감, 열어 보기` : `${v.nickname}, ${agoText(v.viewed_at)} 다녀감${v.fresh ? ', 새 방문' : ''}`} style={{ width: 60, alignItems: 'center' }}>
-                <View style={{ width: 60, height: 60, borderRadius: 30, padding: 2, backgroundColor: v.fresh ? CORAL : 'transparent' }}>
-                  {v.locked ? (
-                    <View style={{ width: 56, height: 56, borderRadius: 28, borderWidth: 2, borderColor: '#fff', overflow: 'hidden', backgroundColor: N[200] }}>
-                      <LockedPhoto src={v.photo} blur={6} />
-                    </View>
-                  ) : (
-                    <Image source={img(v.photo, 120)} style={{ width: 56, height: 56, borderRadius: 28, borderWidth: 2, borderColor: '#fff' }} contentFit="cover" />
-                  )}
-                  {v.locked && (
-                    <View pointerEvents="none" style={{ position: 'absolute', right: -2, bottom: -2, width: 20, height: 20, borderRadius: 10, backgroundColor: '#fff', borderWidth: 1, borderColor: N[100], alignItems: 'center', justifyContent: 'center' }}>
-                      <AIcons.lock size={12} color={N[700]} />
-                    </View>
-                  )}
-                </View>
-                {v.locked
-                  ? <View style={{ marginTop: 6 }}><Bar w={28} line={17} h={8} center /></View>
-                  : <Text numberOfLines={1} style={{ marginTop: 6, fontSize: 12, lineHeight: 17, color: N[700] }}>{v.nickname}</Text>}
-                <Text numberOfLines={1} style={{ fontSize: 11, lineHeight: 16, color: v.fresh ? CORAL : MUTE, fontWeight: v.fresh ? '600' : '400' }}>{agoText(v.viewed_at)}</Text>
-              </Pressable>
-            ))}
-          </View>
-        </>
-      ) : (
-        <Empty title="아직 나를 본 사람이 없어요" desc="소개를 조금 더 채우면 더 많은 사람에게 보여요." action="프로필 채우러 가기" onAction={() => appNav({ kind: 'profileEdit' })} />
-      )}
-    </Section>
-  );
-}
 
 // 잠긴 카드의 이름 줄 · 사는 곳 줄 자리(0208)
 const LockedLines = () => <><Bar w={62} line={20} /><Bar w={48} line={17} h={8} /></>;
@@ -115,45 +72,6 @@ export function RankingSection({ feed, onInfo }: { feed: HomeFeed; onInfo: () =>
       ) : (
         <Empty title={`${label} 순위를 모으는 중이에요`} desc="인연이 조금 더 모이면 순위를 보여 드릴게요." />
       )}
-    </Section>
-  );
-}
-
-// ── 오늘의 한 문장 — 낮엔 연한 카드, 18시부터 "오늘 밤의 한 문장"(진한 카드 · 달) ──
-const ANSWER_LINE = 29;
-export function SentenceSection({ feed, hour, onWrite }: { feed: HomeFeed; hour: number; onWrite: () => void }) {
-  const s = feed.sentence;
-  // 긴 답은 4줄에서 줄이고, 누르면 그 자리에서 펼친다. 넘치는지는 보이지 않는 전체 글의 높이로 잰다
-  const [open, setOpen] = useState(false);
-  const [fullH, setFullH] = useState(0);
-  if (!s) return null;
-  const long = fullH > ANSWER_LINE * 4 + 1;
-  const night = hour >= 18 || hour < 6;
-  const fg = night ? '#fff' : colors.text;
-  return (
-    <Section>
-      <SectionHead title={night ? '오늘 밤의 한 문장' : '오늘의 한 문장'} />
-      <View style={{ marginTop: 14, borderRadius: 16, backgroundColor: night ? S[900] : S[50], paddingTop: 20, paddingHorizontal: 20, paddingBottom: 16 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-          {night ? <Icons.moon size={14} stroke={1.35} color={S[200]} /> : <RIcons.sun size={14} color={S[700]} />}
-          <Text numberOfLines={2} style={{ flex: 1, fontSize: 12, lineHeight: 18, fontWeight: '500', color: night ? S[200] : S[700] }}>{s.question}</Text>
-        </View>
-        <Pressable disabled={!long} onPress={() => setOpen((v) => !v)} accessibilityRole={long ? 'button' : undefined} accessibilityLabel={long ? `${s.answer}, ${open ? '접기' : '더 보기'}` : undefined} style={{ marginTop: 8 }}>
-          <Text numberOfLines={open ? undefined : 4} style={{ fontSize: 19, lineHeight: ANSWER_LINE, fontWeight: '600', color: fg }}>“{s.answer}”</Text>
-          <Text aria-hidden onLayout={(e) => setFullH(e.nativeEvent.layout.height)} style={{ position: 'absolute', left: 0, right: 0, top: 0, opacity: 0, fontSize: 19, lineHeight: ANSWER_LINE, fontWeight: '600' }}>“{s.answer}”</Text>
-          {long && <Text style={{ marginTop: 6, fontSize: 12, lineHeight: 18, fontWeight: '600', color: night ? S[200] : S[700] }}>{open ? '접기' : '더 보기'}</Text>}
-        </Pressable>
-        <View style={{ marginTop: 16, paddingTop: 14, borderTopWidth: 1, borderTopColor: night ? 'rgba(255,255,255,0.14)' : 'rgba(55,115,152,0.16)', flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <Pressable onPress={() => openProfile(s.user_id)} accessibilityRole="button" accessibilityLabel={`${personLine(s)} 프로필 보기`} style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-            <Image source={img(s.photo, 96)} style={{ width: 36, height: 36, borderRadius: 18 }} contentFit="cover" />
-            <Text numberOfLines={1} style={{ flex: 1, fontSize: 14, lineHeight: 20, fontWeight: '600', color: fg }}>{personLine(s)}</Text>
-          </Pressable>
-          <Pressable onPress={onWrite} accessibilityRole="button" style={{ height: 36, paddingHorizontal: 14, borderRadius: 12, backgroundColor: night ? '#fff' : S[600], flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-            <Icons.mailClosed size={14} stroke={1.6} color={night ? S[800] : '#fff'} />
-            <Text style={{ fontSize: 13, fontWeight: '600', color: night ? S[800] : '#fff' }}>이 문장에 편지 쓰기</Text>
-          </Pressable>
-        </View>
-      </View>
     </Section>
   );
 }
@@ -350,19 +268,6 @@ export function PostsSection({ feed }: { feed: HomeFeed }) {
         ))}
       </View>
     </Section>
-  );
-}
-
-// ── 내가 본 인연 다시 보기 ─────────────────────────────────────
-export function SeenRow({ feed, onOpen }: { feed: HomeFeed; onOpen: () => void }) {
-  if (!feed.seen.length) return null;
-  return (
-    <Pressable onPress={onOpen} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 18, paddingHorizontal: 20, borderTopWidth: 1, borderTopColor: N[100] }}>
-      <Icons.clock size={18} stroke={1.6} color={N[800]} />
-      <Text style={{ flex: 1, fontSize: 14, fontWeight: '500', color: colors.text }}>내가 본 인연 다시 보기</Text>
-      <Text style={{ fontSize: 13, color: MUTE }}>{feed.seen.length}명</Text>
-      <Icon name="chevron-right" size={16} color={N[400]} />
-    </Pressable>
   );
 }
 

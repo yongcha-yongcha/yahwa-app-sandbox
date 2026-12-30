@@ -1,12 +1,12 @@
 // 야화 UI 킷 — 하단 메뉴(GNB, spec-shell §2.17 · §3-4, gnb=gray)
 // 떠 있는 알약 하나: 좌우 20 · 바닥 max(20, 안전 영역) · 높이 64 · 모서리 32 · 미색 60% + 뒤 흐림 6 · 1px 흰 20% 테두리 · 그림자.
-// 다섯 칸(인연 홈 · 마음함 · 편지함 · 커뮤니티 · MY 사진) 같은 폭 · 칸 높이 54. 고른 칸에 회색 캡슐(모서리 27)이 260ms로 미끄러져 온다.
-// 아이콘 24 · 선 1.5 #39444D → 고른 탭은 같은 모양을 #273037로 채운 아이콘으로 140ms 페이드. 라벨 글자는 없다(읽기 도구용 이름만).
-// 알림 점 8(빨강 + 흰 링 1) — 칸 가로 가운데에서 오른쪽 8, 위에서 11. 누름: 칸 0.94배(100ms).
+// 네 칸(홈 · 마음함 · 이야기 · MY 사진) 같은 폭 · 칸 높이 54. 고른 칸에 회색 캡슐(모서리 27)이 260ms로 미끄러져 온다.
+// 아이콘 24 · 선 1.5 #39444D → 고른 탭은 같은 모양을 #273037로 채운 아이콘으로 140ms 페이드. 아래 1에 이름 10.5/13(고른 칸 700).
+// 알림 점 8(빨강 + 흰 링 1) — 칸 가로 가운데에서 오른쪽 8, 위에서 6. 누름: 칸 0.94배(100ms).
 // 흐림: iOS는 BlurView, 웹은 CSS backdrop-filter, 안드로이드는 흐림 없이 불투명에 가까운 미색(목록 위에서 프레임을 지키려고).
 // 화면 쪽: 탭 화면 스크롤 영역 아래 여백은 useTabBarClearance() — 64 + 바닥 + 12.
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { BlurView } from 'expo-blur';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
@@ -17,13 +17,12 @@ import { useKeyboardHeight } from '../components/KeyboardAware';
 import { NATIVE, reduceMotion, usePress } from './motion';
 import { useToastAnchor } from './toastAnchor';
 
-export type GnbTab = 'affinity' | 'heart' | 'letters' | 'lounge' | 'me';
+export type GnbTab = 'affinity' | 'heart' | 'lounge' | 'me';
 export const GNB_TABS: { k: GnbTab; label: string }[] = [
-  { k: 'affinity', label: '인연 홈' },
+  { k: 'affinity', label: '홈' },
   { k: 'heart', label: '마음함' },
-  { k: 'letters', label: '편지함' },
-  { k: 'lounge', label: '커뮤니티' },
-  { k: 'me', label: '마이페이지' },
+  { k: 'lounge', label: '이야기' },
+  { k: 'me', label: 'MY' },
 ];
 const CELL_H = 54;
 const INSET = 4;
@@ -60,13 +59,6 @@ function NavIcon({ k, filled }: { k: GnbTab; filled: boolean }) {
       ? <Svg width={24} height={24} viewBox="0 0 32 32" fill={c}><Path d="M16 27C12 24 3.6 18 4 11.2C4.4 4.5 12.1 4.3 15.6 10.2C18.3 3.9 26.8 3.8 28 10.6C29.1 16.5 22 24 16 27Z" /></Svg>
       : <Svg width={24} height={24} viewBox="0 0 32 32" {...LINE} strokeWidth={2}><Path d="M16 26C12 23 4.5 17.5 5 11.3C5.4 5.5 12.2 5.5 15.6 12.2C18.1 5.2 25.8 4.9 27 10.8C28.1 16.1 21.6 23.1 16 26Z" /></Svg>;
   }
-  if (k === 'letters') {
-    return filled ? (
-      <Svg width={24} height={24} viewBox="0 0 24 24"><Path d="M2.25 5.4Q12 4.2 21.75 5.4V19.75H2.25Z" fill={c} /><Path d="M3 7L12 14L21 7 M3 19L9 13 M21 19L15 13" {...knock} /></Svg>
-    ) : (
-      <Svg width={24} height={24} viewBox="0 0 24 24" {...LINE} strokeWidth={1.5}><Path d="M3 6Q12 5 21 6V19H3Z M3 7L12 14L21 7 M3 19L9 13 M21 19L15 13" /></Svg>
-    );
-  }
   if (k === 'lounge') {
     return filled ? (
       <Svg width={24} height={24} viewBox="0 0 24 24"><Path d="M3.25 4.25h17.5v13.5H9.3l-6.05 4.8Z" fill={c} /><Path d="M8 9h8M8 13h5" {...knock} /></Svg>
@@ -101,9 +93,9 @@ function Cell({ k, label, active, dot, avatar, onPress }: { k: GnbTab; label: st
     >
       <Animated.View style={[{ flex: 1, alignItems: 'center', justifyContent: 'center' }, press.scaleStyle]}>
         {k === 'me' && avatar ? (
-          // 내 사진 — 지름 32(사진 28 + 안쪽 2) · 테두리 흰 1.5 / 고르면 #505C65 2
-          <View style={{ width: 32 + (active ? 4 : 3), height: 32 + (active ? 4 : 3), borderRadius: 18, borderWidth: active ? 2 : 1.5, borderColor: active ? colors.gnbAvatarRing : '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
-            <Image source={typeof avatar === 'string' ? { uri: thumbUrl(avatar, 96) ?? avatar } : avatar} style={{ width: 28, height: 28, borderRadius: 14 }} contentFit="cover" />
+          // 내 사진 — 지름 24(테두리 포함) · 테두리 흰 1.5 / 고르면 #505C65 2
+          <View style={{ width: 24, height: 24, borderRadius: 12, borderWidth: active ? 2 : 1.5, borderColor: active ? colors.gnbAvatarRing : '#FFFFFF', alignItems: 'center', justifyContent: 'center' }}>
+            <Image source={typeof avatar === 'string' ? { uri: thumbUrl(avatar, 96) ?? avatar } : avatar} style={{ width: 21, height: 21, borderRadius: 10.5 }} contentFit="cover" />
           </View>
         ) : (
           <View style={{ width: 24, height: 24 }}>
@@ -111,7 +103,8 @@ function Cell({ k, label, active, dot, avatar, onPress }: { k: GnbTab; label: st
             <Animated.View style={[StyleSheet.absoluteFill, { opacity: sel }]}><NavIcon k={k} filled /></Animated.View>
           </View>
         )}
-        {dot && <View pointerEvents="none" style={{ position: 'absolute', left: '50%', marginLeft: 8 - 1, top: 11 - 1, width: 10, height: 10, borderRadius: 5, borderWidth: 1, borderColor: '#FFFFFF', backgroundColor: colors.badge }} />}
+        <Text numberOfLines={1} style={{ marginTop: 1, fontSize: 10.5, lineHeight: 13, fontWeight: active ? '700' : '500', color: active ? colors.text : colors.textSecondary }}>{label}</Text>
+        {dot && <View pointerEvents="none" style={{ position: 'absolute', left: '50%', marginLeft: 8 - 1, top: 6 - 1, width: 10, height: 10, borderRadius: 5, borderWidth: 1, borderColor: '#FFFFFF', backgroundColor: colors.badge }} />}
       </Animated.View>
     </Pressable>
   );

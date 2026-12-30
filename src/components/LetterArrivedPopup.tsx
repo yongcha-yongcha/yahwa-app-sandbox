@@ -1,6 +1,6 @@
 // 야화 — 새 편지 도착 소식 카드 (리뉴얼 1120 · spec-dating §5-b-10, 모양은 spec-rest §3.9 `.yh-notice`)
 // 예전 가운데 팝업 대신 화면 위에서 내려오는 카드: 위 12 · 좌우 12 · 높이 64 · 모서리 18 · 흰 바탕 · 그림자.
-// 아이콘 원 40(편지 = 민트) + 12 + [편지가 도착했어요 14/19.6 600 / ○○ · 편지함에서 읽어 보세요 12/18] + 오른쪽 위 "방금" 11, 아래 가운데 손잡이 32×4.
+// 아이콘 원 40(편지 = 민트) + 12 + [편지가 도착했어요 14/19.6 600 / ○○ · 마음함에서 읽어 보세요 12/18] + 오른쪽 위 "방금" 11, 아래 가운데 손잡이 32×4.
 // 누르면 그 편지(onConfirm), 4초 뒤 또는 위로 24 넘게 밀면 320ms로 올라가며 닫힌다(onLater).
 // 아직 확인 안 한 새 편지가 있을 때 1회 — 띄우는 조건 · 이동은 부모(app/index)가 정한다.
 import React, { useEffect, useRef } from 'react';
@@ -64,7 +64,7 @@ export function LetterArrivedPopup({ visible, from, onConfirm, onLater }: {
         {...pan.panHandlers}
         accessible
         accessibilityRole="button"
-        accessibilityLabel={`편지가 도착했어요. ${from ? `${from}, ` : ''}편지함에서 읽어 보세요`}
+        accessibilityLabel={`편지가 도착했어요. ${from ? `${from}, ` : ''}마음함에서 읽어 보세요`}
         accessibilityLiveRegion="polite"
         style={[
           {
@@ -84,7 +84,7 @@ export function LetterArrivedPopup({ visible, from, onConfirm, onLater }: {
         </View>
         <View style={{ flex: 1, minWidth: 0 }}>
           <Text numberOfLines={1} style={{ fontSize: 14, lineHeight: 19.6, fontWeight: '600', color: colors.text }}>편지가 도착했어요</Text>
-          <Text numberOfLines={1} style={{ fontSize: 12, lineHeight: 18, color: colors.sub }}>{from ? `${from} · ` : ''}편지함에서 읽어 보세요</Text>
+          <Text numberOfLines={1} style={{ fontSize: 12, lineHeight: 18, color: colors.sub }}>{from ? `${from} · ` : ''}마음함에서 읽어 보세요</Text>
         </View>
         <Text style={{ alignSelf: 'flex-start', marginTop: 14, fontSize: 11, lineHeight: 15.4, color: colors.mute }}>방금</Text>
         <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 5, alignItems: 'center' }}>

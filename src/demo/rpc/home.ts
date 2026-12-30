@@ -169,7 +169,7 @@ function homeFeed() {
 
 export const rpc: Record<string, (args: any) => any> = {
   get_home_feed: () => lockFeed(homeFeed()),
-  // 방문 하이라이트를 보면 그 방문은 '확인함'(코랄 테두리가 사라진다)
+  // 나를 본 사람 목록을 닫으면 그 방문은 '확인함'(코랄 테두리가 사라진다)
   mark_visits_seen: ({ p_ids }: { p_ids: string[] }) => {
     const prev: string[] = (me()?.demo_visits_seen as string[] | undefined) ?? [];
     updateRows('users', (u) => u.id === ME_ID, { demo_visits_seen: [...new Set([...prev, ...(p_ids ?? [])])] });

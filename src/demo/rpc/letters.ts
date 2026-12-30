@@ -187,7 +187,7 @@ function sendLetterAs(uid: string, receiver: string, rawBody: string, rawKakao: 
     throw new DemoError('이미 보낸 편지가 있어요.', '23505');
   }
   if (letters.some((l) => l.sender_id === receiver && l.receiver_id === uid && !l.declined_at && !l.replied_at && isActive(l))) {
-    throw new DemoError('이분이 보낸 편지가 도착해 있어요. 편지함에서 답장해주세요.', '23505');
+    throw new DemoError('이분이 보낸 편지가 도착해 있어요. 마음함의 편지에서 답장해주세요.', '23505');
   }
   const cost = price(kind as PriceKey, uid);
   chargeLeaf(uid, cost, `letter_${kind}`);
@@ -355,7 +355,7 @@ function arrive(kind: 'letter' | 'invite'): string {
   notify(ME_ID, 'letter_arrived', '누군가의 편지가 도착했어요.', '편지를 열어 마음을 확인해보세요.', { screen: 'letter', letterId: row.id });
   lastLetterId = row.id;
   const name = profileOf(from).nickname ?? '상대';
-  return `${name}님이 ${kind === 'invite' ? '특별편지' : '편지'}를 보냈어요. 편지함 탭으로 가면 위쪽에 도착 카드가 내려와요.`;
+  return `${name}님이 ${kind === 'invite' ? '특별편지' : '편지'}를 보냈어요. 마음함의 편지 탭으로 가면 위쪽에 도착 카드가 내려와요.`;
 }
 
 // 아직 답이 없는 내가 보낸 편지(최신 것부터)
@@ -379,7 +379,7 @@ export const scenarios: Scenario[] = [
     id: 'letters-arrive-invite',
     group: '편지',
     label: '특별편지 받기',
-    hint: '편지함 맨 위에 고정되고, 답장이 무료인 편지예요.',
+    hint: '편지 목록 맨 위에 고정되고, 답장이 무료인 편지예요.',
     run: () => arrive('invite'),
     go: { tab: 'letters' },
   },
@@ -427,7 +427,7 @@ export const scenarios: Scenario[] = [
     id: 'letters-their-decline',
     group: '편지',
     label: '보낸 편지를 상대가 거절',
-    hint: '내 편지함엔 남지만 특별편지로 바꿀 수 없게 돼요(리프는 돌아오지 않아요).',
+    hint: '내 편지 목록엔 남지만 특별편지로 바꿀 수 없게 돼요(리프는 돌아오지 않아요).',
     run: () => {
       lastLetterId = null;
       const l = pendingSent();

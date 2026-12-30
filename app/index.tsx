@@ -7,8 +7,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Home } from '../src/screens/Home';
-import { HeartBox } from '../src/screens/HeartBox';
-import { LetterBox } from '../src/screens/LetterBox';
+import { HeartBox, setHeartTab } from '../src/screens/HeartBox';
 import { useNavDots } from '../src/lib/navDots';
 import { GatherFeed, type GatherTabKey } from '../src/screens/Gather';
 import { ChatRoom } from '../src/screens/ChatRoom';
@@ -83,7 +82,7 @@ import { registerForPushNotifications, addPushResponseListener, addPushReceivedL
 // 하단 메뉴(리뉴얼 1120, 시안 그대로): 인연 홈 / 마음함 / 편지함 / 커뮤니티 / MY. 플레이스는 MY 아래 겹쳐 여는 화면('place').
 // 'gather'(모임)는 하단 메뉴에 없는 숨은 탭 — 기능 잠시 중단.
 type TabKey = 'gather' | GnbTab;
-const TAB_ORDER: TabKey[] = ['gather', 'affinity', 'heart', 'letters', 'lounge', 'me'];
+const TAB_ORDER: TabKey[] = ['gather', 'affinity', 'heart', 'lounge', 'me'];
 // 숨겨 두는 탭(KeepAlive) — 모임은 탭에 없어 예전처럼 그때그때 그린다.
 const keepTab = (k: TabKey) => k !== 'gather';
 // 겹쳐 연 화면 중 하단 메뉴가 계속 떠 있는 화면 → 켜 둘 칸(null = 어느 칸도 켜지 않음, 쿠폰함 계열).
@@ -101,7 +100,8 @@ function initialDeepLink(): { tab: TabKey; place: boolean } {
   if (Platform.OS !== 'web' || typeof window === 'undefined') return { tab: 'affinity', place: false };
   const t = new URLSearchParams(window.location.search).get('tab');
   if (t === 'map' || t === 'place') return { tab: 'affinity', place: true };
-  return { tab: t === 'heart' || t === 'letters' || t === 'lounge' || t === 'me' ? t : 'affinity', place: false };
+  if (t === 'letters') { setHeartTab('letters'); return { tab: 'heart', place: false }; }   // 예전 편지함 주소
+  return { tab: t === 'heart' || t === 'lounge' || t === 'me' ? t : 'affinity', place: false };
 }
 // 이 시각 이후 가입한 회원은 가입 직후 인연 프로필 등록이 필수(1010). 배포 시점에 맞춰 조정.
 const PROFILE_REQUIRED_SINCE = '2026-10-09T15:00:00';  // = 2026-10-10 00:00 KST (created_at은 UTC 문자열)
@@ -237,6 +237,9 @@ export default function Index() {
     setOverlay('friendDetail');
   }
 
+  // 편지 목록 — 마음함의 '편지' 탭
+  function goLetters() { setHeartTab('letters'); setTab('heart'); }
+
   // 전역 화면 열기(src/lib/appNav) — 덱·상세·알림에서 편지·취향 화면을 연다
   useEffect(() => registerAppNav((t) => {
     if (t.kind === 'letterCompose') { setComposeArgs(t); pushOverlay('letterCompose'); }
@@ -245,7 +248,7 @@ export default function Index() {
     else if (t.kind === 'loungePost') { backStack.current = []; setTab('lounge'); setLoungePostId(t.postId); setOverlay('loungeDetail'); }
     else if (t.kind === 'friend') { setFriendFreeView(!!t.free); setFriendFeedView(!!t.feed); setFriendUserId(t.userId); pushOverlay('friendDetail'); }
     else if (t.kind === 'matchPrefs') pushOverlay('matchPrefs');
-    else if (t.kind === 'letters') { backStack.current = []; setOverlay(null); setTab('letters'); }
+    else if (t.kind === 'letters') { backStack.current = []; setOverlay(null); goLetters(); }
     else if (t.kind === 'place') pushOverlay('place');
     else if (t.kind === 'profileEdit') pushOverlay('profileEdit');
     else if (t.kind === 'tab') { backStack.current = []; setOverlay(null); setTab(t.tab); }
@@ -255,7 +258,7 @@ export default function Index() {
 
   // 시연도구(src/demo/panel) — 오른쪽 패널에서 화면을 바로 옮긴다
   useEffect(() => registerDemoNav({
-    tab: (t) => { backStack.current = []; setOverlay(null); setTab(t); },
+    tab: (t) => { backStack.current = []; setOverlay(null); if (t === 'letters') goLetters(); else setTab(t); },
     overlay: (name, p = {}) => {
       if (p.friendUserId) { setFriendFreeView(true); setFriendUserId(p.friendUserId); }
       if (p.letterId) setLetterDetailId(p.letterId);
@@ -342,7 +345,7 @@ export default function Index() {
       } else if (intent.kind === 'letters') {
         backStack.current = [];
         setOverlay(null);
-        setTab('letters');
+        goLetters();
       } else if (intent.kind === 'badges') {
         setOverlay('badgeManage');
       } else if (intent.kind === 'profileEdit') {
@@ -353,7 +356,7 @@ export default function Index() {
         setOverlay('notifications');
       }
     });
-    // 앱을 보는 중에 편지 푸시가 오면 편지함을 바로 새로 받아 도착 팝업을 띄운다
+    // 앱을 보는 중에 편지 푸시가 오면 편지 목록을 바로 새로 받아 도착 팝업을 띄운다
     const unsubReceived = addPushReceivedListener((kind) => {
       if (kind.startsWith('letter_')) void queryClient.invalidateQueries({ queryKey: ['letters'] });
     });
@@ -376,8 +379,8 @@ export default function Index() {
           .sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
     if (l && letterState(l) === 'in_unread') { setPushLetterId(l.id); return; }
     if (l) { setLetterDetailId(l.id); setOverlay('letterDetail'); return; }
-    // 못 찾으면(보관 기간 지남 등) 편지함으로
-    setTab('letters');
+    // 못 찾으면(보관 기간 지남 등) 마음함의 편지로
+    goLetters();
   }
   const [poppedLetters, setPoppedLetters] = useState<Set<string> | null>(null);
   useEffect(() => {
@@ -640,7 +643,6 @@ export default function Index() {
   const heartEl = useMemo(() => (
     <HeartBox onOpenFriend={(uid) => openFriendGated(uid, { free: true })} gate={affinityGate} />
   ), [showAffinityGate, affinitySuspended, suspendedReason]);
-  const lettersEl = useMemo(() => <LetterBox />, []);
   const loungeEl = useMemo(() => (
     <Lounge
       onOpenPost={(postId) => {
@@ -1033,7 +1035,7 @@ export default function Index() {
 
   // 하단 메뉴 — 탭 화면과, 하단 메뉴를 띄워 두기로 한 안쪽 화면(OVERLAY_GNB)에서 보인다
   const gnbOn = overlay === null ? tab !== 'gather' : overlay in OVERLAY_GNB;
-  // 상대 프로필은 들어온 탭(인연 홈 · 마음함 · 편지함)의 칸을 그대로 켜 둔다
+  // 상대 프로필은 들어온 탭(홈 · 마음함)의 칸을 그대로 켜 둔다
   const gnbActive: GnbTab | null = overlay === null || overlay === 'friendDetail' ? (tab === 'gather' ? null : tab) : OVERLAY_GNB[overlay] ?? null;
   const tabScreen = (k: TabKey, el: React.ReactNode) => (LEGACY_TAB_PAD[k] ? <LegacyTabPad>{el}</LegacyTabPad> : el);
   return (
@@ -1071,7 +1073,6 @@ export default function Index() {
             ) : null,
             affinity: tabScreen('affinity', homeEl),
             heart: tabScreen('heart', heartEl),
-            letters: tabScreen('letters', lettersEl),
             lounge: tabScreen('lounge', loungeEl),
             me: tabScreen('me', meEl),
           }}

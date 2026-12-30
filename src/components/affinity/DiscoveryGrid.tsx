@@ -568,7 +568,7 @@ export function pillsFor(p: DiscoveryPerson, onProfile: (id: string) => void, on
   const r = p.relation;
   const profile = () => onProfile(p.id);
   if (r.letter === 'connected') {
-    return [{ key: 'conn', label: '서로 연결됨 · 편지함에서 이어가기', tone: 'rose', icon: (c) => <View style={HEART_UP}><TwoHearts color={c} bg={palette.red[500]} shine={palette.red[300]} width={28} /></View>, onPress: () => (r.letterId ? onLetter(r.letterId) : profile()), a11y: `${p.name} 님, 서로 연결됨, 편지함에서 이어가기` }];
+    return [{ key: 'conn', label: '서로 연결됨 · 마음함에서 이어가기', tone: 'rose', icon: (c) => <View style={HEART_UP}><TwoHearts color={c} bg={palette.red[500]} shine={palette.red[300]} width={28} /></View>, onPress: () => (r.letterId ? onLetter(r.letterId) : profile()), a11y: `${p.name} 님, 서로 연결됨, 마음함에서 이어가기` }];
   }
   const out: PillDef[] = [];
   if (r.like === 'mutual') out.push({ key: 'mutual', label: '서로 호감', tone: 'rose', icon: (c) => <View style={HEART_UP}><TwoHearts color={c} bg={palette.red[500]} shine={palette.red[300]} width={28} /></View>, onPress: profile, a11y: `${p.name} 님, 서로 호감, 프로필 보기` });

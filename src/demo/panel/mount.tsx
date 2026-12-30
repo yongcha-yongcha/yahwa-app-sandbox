@@ -1,6 +1,6 @@
 // 야화 시연도구 — 패널을 <html> 바로 아래에 붙인다(앱 화면 기둥인 <body> 밖).
 // 넓은 화면(1000px 이상): 오른쪽에 붙어 있고 앱 화면은 왼쪽 가운데로 비켜 선다.
-// 좁은 화면: 오른쪽 아래 '시연도구' 버튼으로 열고 닫는다.
+// 좁은 화면: 왼쪽 아래(하단 메뉴 위) '시연도구' 버튼으로 열고 닫는다.
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { DemoPanel } from './DemoPanel';
@@ -14,7 +14,7 @@ const CSS = `
 }
 .ydp-wrap { position: fixed; top: 0; right: 0; bottom: 0; width: ${W}px; z-index: 2147483000; transform: translateX(100%); transition: transform .25s ease; }
 .ydp-wrap.open { transform: none; box-shadow: -12px 0 40px rgba(0,0,0,.12); }
-.ydp-fab { position: fixed; right: 16px; bottom: 16px; z-index: 2147483001; border: 0; border-radius: 999px; padding: 10px 16px; background: #1F2A37; color: #fff; font: 600 13px/1 Pretendard, -apple-system, system-ui, sans-serif; box-shadow: 0 6px 20px rgba(0,0,0,.2); cursor: pointer; }
+.ydp-fab { position: fixed; left: 16px; bottom: 96px; z-index: 2147483001; border: 0; border-radius: 999px; padding: 10px 16px; background: #1F2A37; color: #fff; font: 600 13px/1 Pretendard, -apple-system, system-ui, sans-serif; box-shadow: 0 6px 20px rgba(0,0,0,.2); cursor: pointer; }
 .ydp { box-sizing: border-box; height: 100%; overflow-y: auto; background: #FBFAF7; border-left: 1px solid #E7E3DA; color: #24272B; font: 13px/1.45 Pretendard, -apple-system, system-ui, sans-serif; padding: 0 0 24px; }
 .ydp *, .ydp *::before, .ydp *::after { box-sizing: border-box; }
 .ydp button { font: inherit; cursor: pointer; }

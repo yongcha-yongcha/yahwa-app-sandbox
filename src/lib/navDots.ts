@@ -52,14 +52,18 @@ export function useNewInterests(viewing: boolean, dir: 'received' | 'sent' = 're
   return { count, ids };
 }
 
-// 하단 메뉴 알림 점 — 인연 홈: 아직 안 본 오늘의 인연 / 마음함: 안 본 받은 호감 / 편지함: 안 읽은 받은 편지 / 커뮤니티: 안 읽은 커뮤니티 알림
-export function useNavDots(): { affinity: boolean; heart: boolean; letters: boolean; lounge: boolean } {
+// 안 읽은 받은 편지가 있는지 — 마음함 '편지' 탭과 하단 메뉴의 점
+export function useUnreadLetters(): boolean {
+  return (useMyLetters().data ?? []).some((l) => letterState(l) === 'in_unread');
+}
+
+// 하단 메뉴 알림 점 — 인연 홈: 아직 안 본 오늘의 인연 / 마음함: 안 본 받은 호감 · 안 읽은 받은 편지 / 이야기: 안 읽은 커뮤니티 알림
+export function useNavDots(): { affinity: boolean; heart: boolean; lounge: boolean } {
   const deckUnseen = useDeckUnseen();
   const newLikes = useNewInterestBadge(false);
-  const lettersQ = useMyLetters();
-  const newLetters = (lettersQ.data ?? []).some((l) => letterState(l) === 'in_unread');
+  const newLetters = useUnreadLetters();
   const unreadLocal = usePreview(previewSelectors.notifications).some((n) => !n.read && isCommunityLocalKind(n.kind));
   const serverNotifsQ = useServerNotifs({ live: false });
   const unreadServer = (serverNotifsQ.data ?? []).some((n) => !n.read && isCommunityServerKind(n.kind));
-  return { affinity: deckUnseen, heart: newLikes > 0, letters: newLetters, lounge: unreadLocal || unreadServer };
+  return { affinity: deckUnseen, heart: newLikes > 0 || newLetters, lounge: unreadLocal || unreadServer };
 }

@@ -2,14 +2,10 @@
 // 시트 규칙: 앱 BottomSheet(손잡이 · 제목 17 · 설명 14/22.4 · 버튼 52/14). 읽기만 하는 시트는 회색 [닫기] 한 개,
 // 편지로 이어지는 시트는 [닫기](112) + [이 질문으로 편지 쓰기].
 import React, { useEffect, useMemo, useState } from 'react';
-import { Modal, Pressable, Text, View, useWindowDimensions } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { Image } from 'expo-image';
-import { LinearGradient } from 'expo-linear-gradient';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../../../tokens';
-import { BottomSheet, Button, Icon, SheetHeader, T } from '../../../ui';
-import { Icons } from '../../../icons';
-import { CertBadge, RIcons } from '../icons';
+import { BottomSheet, Button, Icon, SheetHeader } from '../../../ui';
 import { regionText } from '../../FullProfile';
 import { thumbUrl } from '../../../lib/img';
 import { appNav } from '../../../lib/appNav';
@@ -235,72 +231,4 @@ export function TasteSheet({ state, onClose, topic, rows, picks, myTags }: {
     );
   }
   return <BottomSheet open={!!state} onClose={onClose}>{body}</BottomSheet>;
-}
-
-// 오늘의 한 문장 → 그 사람에게 편지 쓰기
-export function sentenceLetter(p: FeedPerson) {
-  if (!requireAuth('편지는 로그인 후 쓸 수 있어요')) return;
-  appNav({ kind: 'letterCompose', mode: 'new', receiver: { id: p.user_id, nickname: p.nickname, photo: p.photo } });
-}
-
-// ① 방문 하이라이트 — 사진 꽉 채움 + 아래 어두운 그라데이션(B안) · 화면 좌우를 눌러 넘김 · 화살표 없음
-export function VisitorStory({ index, visitors, onClose, onSeen }: { index: number | null; visitors: Visitor[]; onClose: () => void; onSeen: (ids: string[]) => void }) {
-  const { width: W, height: Hh } = useWindowDimensions();
-  const insets = useSafeAreaInsets();
-  const [i, setI] = useState(index ?? 0);
-  useEffect(() => { if (index != null) setI(index); }, [index]);
-  const v = index != null ? visitors[i] : null;
-  useEffect(() => { if (v?.fresh) onSeen([v.user_id]); }, [v?.user_id]);  // eslint-disable-line react-hooks/exhaustive-deps
-  if (index == null || !v) return null;
-  const cardW = Math.min(W, 480) - 24;
-  const cardH = Math.min(650, Hh - insets.top - insets.bottom - 76 - 60);
-  const go = (d: number) => { const n = i + d; if (n < 0 || n >= visitors.length) { if (n >= visitors.length) onClose(); return; } setI(n); };
-  return (
-    <Modal visible transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
-      <View style={{ flex: 1, backgroundColor: colors.scrimDeep, alignItems: 'center', paddingTop: insets.top + 60 }}>
-        <View style={{ width: cardW, height: cardH, borderRadius: 20, overflow: 'hidden', backgroundColor: N[200] }}>
-          <Image source={img(v.photo, 900)} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} contentFit="cover" />
-          <LinearGradient colors={['rgba(26,33,38,0.42)', 'rgba(26,33,38,0)']} style={{ position: 'absolute', left: 0, right: 0, top: 0, height: 84 }} />
-          {/* 좌우 누름 영역 — 왼쪽 1/3 이전 · 나머지 다음 */}
-          <View style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, flexDirection: 'row' }}>
-            <Pressable onPress={() => go(-1)} accessibilityRole="button" accessibilityLabel="이전 사람" style={{ flex: 1 }} />
-            <Pressable onPress={() => go(1)} accessibilityRole="button" accessibilityLabel="다음 사람" style={{ flex: 2 }} />
-          </View>
-          <View pointerEvents="none" style={{ position: 'absolute', left: 14, right: 14, top: 12, flexDirection: 'row', gap: 4 }}>
-            {visitors.map((x, k) => <View key={x.user_id} style={{ flex: 1, height: 3, borderRadius: 2, backgroundColor: k <= i ? '#fff' : 'rgba(255,255,255,0.4)' }} />)}
-          </View>
-          <View style={{ position: 'absolute', left: 16, right: 8, top: 24, height: 44, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <Icons.eye size={16} stroke={1.6} color="#fff" />
-            <Text style={{ flex: 1, fontSize: 13, fontWeight: '600', color: '#fff' }}>{agoText(v.viewed_at) === '방금' ? '방금 다녀갔어요' : `${agoText(v.viewed_at)}에 다녀갔어요`}</Text>
-            <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="닫기" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
-              <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.22)', alignItems: 'center', justifyContent: 'center' }}>
-                <Icons.close size={16} stroke={2} color="#fff" />
-              </View>
-            </Pressable>
-          </View>
-          <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingTop: 120, paddingHorizontal: 20, paddingBottom: 20 }}>
-            <LinearGradient pointerEvents="none" colors={['rgba(20,26,31,0)', 'rgba(20,26,31,0.72)', 'rgba(20,26,31,0.92)']} locations={[0, 0.38, 1]} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />
-            <View pointerEvents="none" style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 22, lineHeight: 30, fontWeight: '600', letterSpacing: -0.3, color: '#fff' }}>{v.nickname}{v.age != null ? ` · ${v.age}세` : ''}</Text>
-              {v.verified && <CertBadge size={22} onPhoto />}
-            </View>
-            {!!regionText(v.region) && <Text pointerEvents="none" style={{ fontSize: 14, lineHeight: 21, color: 'rgba(255,255,255,0.86)' }}>{regionText(v.region)}</Text>}
-            {!!v.scene && (
-              <View pointerEvents="none">
-                <View style={{ marginTop: 14, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                  <RIcons.sun size={14} color={S[100]} />
-                  <Text style={{ fontSize: 12, lineHeight: 18, fontWeight: '500', color: S[100] }}>이 사람의 한 장면</Text>
-                </View>
-                <Text numberOfLines={3} style={{ marginTop: 4, fontSize: 16, lineHeight: 25, fontWeight: '500', color: '#fff' }}>{v.scene}</Text>
-              </View>
-            )}
-            <View style={{ marginTop: 18 }}>
-              <Button label="프로필 보기" block rightIcon={(c) => <Icon name="chevron-right" size={16} color={c} />} onPress={() => goProfile(v.user_id, onClose)} />
-            </View>
-          </View>
-        </View>
-        <T v="label4" color="rgba(255,255,255,0.7)" style={{ marginTop: 14, textAlign: 'center' }}>{i + 1} / {visitors.length} · 화면 좌우를 눌러 넘겨요</T>
-      </View>
-    </Modal>
-  );
 }

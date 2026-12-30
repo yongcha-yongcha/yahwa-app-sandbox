@@ -19,10 +19,10 @@ export const SCREEN_GROUPS: ScreenGroup[] = [
   {
     title: '하단 메뉴',
     items: [
-      { label: '인연 홈', target: () => ({ tab: 'affinity' }) },
+      { label: '홈', target: () => ({ tab: 'affinity' }) },
       { label: '마음함', target: () => ({ tab: 'heart' }) },
-      { label: '편지함', target: () => ({ tab: 'letters' }) },
-      { label: '커뮤니티', target: () => ({ tab: 'lounge' }) },
+      { label: '마음함 · 편지', target: () => ({ tab: 'letters' }) },
+      { label: '이야기', target: () => ({ tab: 'lounge' }) },
       { label: 'MY', target: () => ({ tab: 'me' }) },
     ],
   },
@@ -76,7 +76,7 @@ export const SCREEN_GROUPS: ScreenGroup[] = [
 ];
 
 // 지금 화면 이름(시연도구 맨 위)
-const TAB_NAME: Record<string, string> = { affinity: '인연 홈', heart: '마음함', letters: '편지함', lounge: '커뮤니티', me: 'MY', gather: '모임' };
+const TAB_NAME: Record<string, string> = { affinity: '홈', heart: '마음함', lounge: '이야기', me: 'MY', gather: '모임' };
 const EXTRA_NAMES: Record<string, string> = { letterCompose: '편지 쓰기', letterDetail: '편지 상세', profileGate: '인연 프로필 등록', chatRoom: '채팅방', storeSocialingCreate: '매장 모임 만들기', myCouponDetail: '쿠폰 자세히', myCouponUse: '직원 확인', myCertForm: '인증 입력', myAccount: '계정 관리', myNickname: '닉네임 변경', myInquiry: '문의하기', myTerms: '약관', myPointLedger: '매장 포인트 내역' };
 // 처음 부를 때 만든다(목업 데이터가 준비된 뒤)
 let overlayNames: Record<string, string> | null = null;
