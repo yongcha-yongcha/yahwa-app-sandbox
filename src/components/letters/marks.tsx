@@ -227,8 +227,8 @@ export function MarkSheet({ open, source, initial, onClose, onApply }: {
             </View>
           ) : (
             <View key={`s${b.si}`}>
-              <Text style={[keepAll, { fontWeight: '600', fontSize: 18, lineHeight: 27, color: colors.accentStrong }]}>“{b.q}”</Text>
-              <Text style={[keepAll, { marginTop: 8, fontSize: 15, lineHeight: 25.5, color: colors.textSecondary }]}>
+              <Text style={[keepAll, { fontWeight: '600', fontSize: 18, lineHeight: 27, color: colors.question }]}>{b.q}</Text>
+              <Text style={[keepAll, { marginTop: 8, fontSize: 15, lineHeight: 25.5, color: colors.sub }]}>
                 {b.lines.map((line, li) => {
                   const k = keyOfLine(b.si, li);
                   const sel = on(k);

@@ -1,5 +1,5 @@
 // 소개 본문 조각 — 가입 4/4 미리보기와 프로필 수정이 함께 쓴다(spec-shell §4.12 · spec-rest §6.2).
-// 대표 사진 한 장(모서리 20) → 이름 ・나이 → 직업 · 사는 곳 → 정보 2열 → 이야기(질문 명조 20 파랑 · 답 16/28.8) 사이사이 나머지 사진.
+// 대표 사진 한 장(모서리 20) → 이름 ・나이 → 직업 · 사는 곳 → 정보 2열 → 이야기(질문 22 남색 · 답 16/28.8) 사이사이 나머지 사진.
 import React from 'react';
 import { Text, View } from 'react-native';
 import { Image } from 'expo-image';
@@ -22,7 +22,7 @@ export function MainPhoto({ src }: { src?: string }) {
   );
 }
 
-const line = { fontSize: 14, lineHeight: 20, color: colors.textSecondary } as const;
+const line = { fontSize: 14, lineHeight: 20, color: colors.sub } as const;
 // 이름 줄 + 직업 · 사는 곳 + 정보 목록(빈 값은 칸이 빠진다, 성별은 보여 주지 않는다)
 export function Facts({ p }: { p: BodyData }) {
   const drink = p.drinking ? `술 ${shownValue(p.drinking)}` : '';
@@ -51,7 +51,7 @@ export function Facts({ p }: { p: BodyData }) {
         <View style={{ marginTop: 14, flexDirection: 'row', flexWrap: 'wrap', rowGap: 14 }}>
           {facts.map(([k, v]) => (
             <View key={k} style={{ width: '50%', paddingRight: 12, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-              <FactIcon name={k} /><Text style={{ flex: 1, fontSize: 15, lineHeight: 22, color: colors.textSecondary }}>{v}</Text>
+              <FactIcon name={k} /><Text style={{ flex: 1, fontSize: 15, lineHeight: 22, color: colors.sub }}>{v}</Text>
             </View>
           ))}
         </View>
@@ -75,8 +75,8 @@ export function Stories({ p, first = 48 }: { p: BodyData; first?: number }) {
   p.stories.forEach((s, k) => {
     out.push(
       <View key={`q${k}`} style={{ marginTop: afterPhoto ? 0 : k === 0 ? first : 48 }}>
-        <T accessibilityRole="header" style={{ fontWeight: '600', fontSize: 22, lineHeight: 35, color: colors.accentStrong }}>“{s.q}”</T>
-        <T style={{ marginTop: 16, fontSize: 16, lineHeight: 28.8, color: colors.textSecondary }}>{s.a.trim()}</T>
+        <T accessibilityRole="header" style={{ fontWeight: '600', fontSize: 22, lineHeight: 35, color: colors.question }}>{s.q}</T>
+        <T style={{ marginTop: 16, fontSize: 16, lineHeight: 28.8, color: colors.sub }}>{s.a.trim()}</T>
       </View>,
     );
     afterPhoto = false;

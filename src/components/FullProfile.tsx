@@ -242,8 +242,8 @@ export const FullProfile = memo(function FullProfile({
 // 대표 사진 한 장(폭 × 400, 모서리 20) → 이름 ・나이 + 인증 배지 → 호감 칩 → 직업 → 사는 곳 → 정보 2열 → 질문 · 답과 사진이 번갈아.
 // 대표가 아닌 사진은 이야기 사이마다 한 장씩, 남으면 마지막 이야기 뒤. 성별은 보여 주지 않는다. 해시태그는 정보 2열 다음(0200, 고른 사람만).
 export type LikeChip = 'received' | 'mutual' | 'sent' | null;
-// 직업 · 사는 곳 · 기본 정보 값 · 이야기 답 — 화면에는 600으로 보인다(appFont가 전체를 한 단계 올려 그린다, 12-11 "비어 보인다" 피드백)
-const BODY_W = '500';
+// 직업 · 사는 곳 · 기본 정보 값 · 이야기 답 — 질문과 나뉘어 보이게 옅은 회색 · 한 단계 얇게(12-31). 화면에는 500으로 보인다(appFont가 전체를 한 단계 올려 그린다)
+const BODY_W = '400';
 const DRINK_TEXT: Record<string, string> = { 안마심: '술 안 마심', 가끔: '술 가끔', 즐김: '술 즐김' };
 
 function LikeChipView({ kind, name }: { kind: Exclude<LikeChip, null>; name: string }) {
@@ -299,8 +299,8 @@ export const MatchProfile = memo(function MatchProfile({ p, width, like, balance
   stories.forEach((st, i) => {
     blocks.push(
       <View key={`st${i}`} style={{ marginTop: prev === 'facts' ? 60 : prev === 'photo' ? 40 : 25 }}>
-        <Text accessibilityRole="header" lineBreakStrategyIOS="hangul-word" style={{ fontWeight: '600', fontSize: 22, lineHeight: 35, color: colors.accentStrong, ...keepAll }}>“{st.q}”</Text>
-        <Text lineBreakStrategyIOS="hangul-word" style={{ marginTop: 16, fontSize: 16, lineHeight: 28.8, fontWeight: BODY_W, color: colors.textSecondary, ...keepAll }}>{st.a}</Text>
+        <Text accessibilityRole="header" lineBreakStrategyIOS="hangul-word" style={{ fontWeight: '600', fontSize: 22, lineHeight: 35, color: colors.question, ...keepAll }}>{st.q}</Text>
+        <Text lineBreakStrategyIOS="hangul-word" style={{ marginTop: 16, fontSize: 16, lineHeight: 28.8, fontWeight: BODY_W, color: colors.sub, ...keepAll }}>{st.a}</Text>
       </View>,
     );
     prev = 'story';
@@ -338,13 +338,13 @@ export const MatchProfile = memo(function MatchProfile({ p, width, like, balance
       {!!job && (
         <View style={{ marginTop: 20, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <FactIcon name="job" />
-          <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 14, lineHeight: 20, fontWeight: BODY_W, color: colors.textSecondary }}>{job}</Text>
+          <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 14, lineHeight: 20, fontWeight: BODY_W, color: colors.sub }}>{job}</Text>
         </View>
       )}
       {!!region && (
         <View style={{ marginTop: job ? 8 : 20, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <FactIcon name="pin" />
-          <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 14, lineHeight: 20, fontWeight: BODY_W, color: colors.textSecondary }}>{region}</Text>
+          <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 14, lineHeight: 20, fontWeight: BODY_W, color: colors.sub }}>{region}</Text>
         </View>
       )}
       {!!facts.length && <Text accessibilityRole="header" style={{ marginTop: 40, fontSize: 13, lineHeight: 17, fontWeight: '600', color: colors.text }}>기본 정보</Text>}
@@ -353,7 +353,7 @@ export const MatchProfile = memo(function MatchProfile({ p, width, like, balance
           {facts.map((f) => (
             <View key={f.key} accessibilityLabel={`${f.key} ${f.value}`} style={{ width: cellW, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
               {f.icon}
-              <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 15, lineHeight: 22, fontWeight: BODY_W, color: colors.textSecondary }}>{f.value}</Text>
+              <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 15, lineHeight: 22, fontWeight: BODY_W, color: colors.sub }}>{f.value}</Text>
             </View>
           ))}
         </View>

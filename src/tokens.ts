@@ -49,6 +49,7 @@ export const colors = {
 
   // 글자·아이콘
   textSecondary: N[700],  // 보조 본문·글자 링크 (fg-secondary)
+  question: '#2C3E57',    // 프로필 이야기의 질문 — 진한 남색(12-31). 답은 sub로 옅게 나눈다
   subtle: N[400],         // 꺼진 입력 글자·빈 사진 칸 ＋ (fg-subtle)
   chevron: N[300],        // 목록 줄 끝 꺾쇠
   inverse: '#FFFFFF',     // 진한 바탕 위 글자
